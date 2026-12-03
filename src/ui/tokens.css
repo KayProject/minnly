@@ -1,0 +1,78 @@
+/* Minnly foundations. Values come from docs/BRAND-GUIDE.md; new code uses these tokens only. */
+:root {
+  color-scheme: light dark;
+
+  /* Brand */
+  --red: #dd0426;
+  --night: #121212;
+  --white: #ffffff;
+  /* Red and grey ramps from the brand sheet */
+  --red-1: #6e0516; --red-2: #8f0a1f; --red-3: #a80c22; --red-4: #c20f27; --red-5: #d92030;
+  --grey-1: #8a8a8a; --grey-2: #a3a3a3; --grey-3: #bdbdbd; --grey-4: #d6d6d6; --grey-5: #ebebeb;
+
+  /* Semantic, light */
+  --bg: #f7f5f4;
+  --surface: #ffffff;
+  --label: #121212;
+  --label-2: #5c5a58;
+  --accent: #dd0426;
+  --accent-text: #dd0426;
+  --on-accent: #ffffff;
+  --separator: rgb(18 18 18 / 0.12);
+  --success: #0f7a3d;
+  --warning: #9a5b00;
+
+  /* Type: HIG iOS scale at the default size */
+  --font-display: var(--font-outfit), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --t-large: 2.25rem; --t-title1: 2.125rem; --t-title2: 1.75rem; --t-title3: 1.1875rem;
+  --t-body: 1rem; --t-cap1: 0.9375rem; --t-cap2: 0.875rem; --t-foot: 0.8125rem;
+
+  /* Spacing: 4 8 12 16 24 32 48 64 96 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s6: 24px; --s8: 32px; --s12: 48px; --s16: 64px; --s24: 96px;
+
+  --target: 44px;
+  --radius-1: 4px; --radius-2: 8px; --radius-pill: 9999px;
+  --elev-1: 0 1px 2px rgb(18 18 18 / 0.08);
+  --elev-2: 0 8px 24px rgb(18 18 18 / 0.12);
+
+  --motion-fast: 150ms; --motion-base: 250ms; --motion-slow: 400ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Kit themes */
+  --pill-bg: var(--night);
+  --pill-fg: var(--white);
+  --pill-accent: var(--red);
+  --pill-accent-fg: var(--white);
+  --pill-glow: rgb(221 4 38 / 0.4);
+  --pill-line: var(--separator);
+  --pill-font: var(--font-body);
+  --sm-focus: var(--red);
+  --sm-bg: var(--surface);
+  --sm-fg: var(--label);
+  --sm-muted: var(--label-2);
+  --sm-line: var(--separator);
+  --sm-hover: rgb(221 4 38 / 0.06);
+  --sm-trigger-bg: var(--surface);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --surface: #1c1c1c;
+    --label: #ffffff;
+    --label-2: #a3a09d;
+    --accent-text: #ff4d63;
+    --separator: rgb(255 255 255 / 0.14);
+    --success: #4cc47f;
+    --warning: #f0b24a;
+    --pill-bg: var(--white);
+    --pill-fg: var(--night);
+    --elev-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --elev-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 150ms; }
+}

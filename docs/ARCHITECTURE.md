@@ -8,7 +8,7 @@ Minnly is a gifting agent on Celo mainnet. A giver sets a budget once; the agent
 |---|---|
 | Web app | Next.js on Vercel: the giver's app, the gift page, the agent's public page, cron routes |
 | Gift contract | `MinnlyGifts`, the only place gift funds sit between sending and claiming |
-| Budget wallets | One Altana smart wallet per giver. The giver's admin key is a passkey; the agent holds a session key with a spend cap, an allowlist (the gift contract) and an expiry |
+| Budget wallets | One Altana smart wallet per giver. The giver's admin key is a passkey; the agent holds a session key for that giver alone, derived from a server secret, with a spend cap, an allowlist (USDT approve, gift create) and an expiry. A budget is accepted only after the key is read back from the wallet onchain |
 | Agent wallet | One address for the agent's own transactions: claims on the recipient's behalf, the currency route, returns, x402 payments, ERC-8004 identity |
 | FX | Textile FX request-for-quote: USDT to cNGN, IDRX, wBRL, wARS, wCOP, wMXN |
 | Gold and crypto swaps | Uniswap v3 on Celo (USDT/XAUT0 and others) |

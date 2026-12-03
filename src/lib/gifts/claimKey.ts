@@ -80,3 +80,10 @@ export async function signClaim(privateKey: Hex, contract: Address, chainId: num
     message: claimMessage(m),
   });
 }
+
+/** The text a link holder signs to open a gift. Only the gift's own key can produce it. */
+export const openText = (id: Hex) => `Open Minnly gift ${id.toLowerCase()}`;
+
+export function signOpen(privateKey: Hex, id: Hex): Promise<Hex> {
+  return privateKeyToAccount(privateKey).signMessage({ message: openText(id) });
+}

@@ -12,7 +12,7 @@ create table if not exists givers (
 
 create table if not exists budgets (
   giver_id uuid primary key references givers(id),
-  session_enc bytea not null,
+  session_json jsonb not null,
   cap_units bigint not null,
   period text not null default 'month',
   expires_at timestamptz not null,
@@ -101,3 +101,46 @@ create table if not exists wallet_lease (
   holder text,
   until timestamptz
 );
+
+create table if not exists sessions (
+  token_hash text primary key,
+  giver_id uuid not null references givers(id),
+  expires_at timestamptz not null
+);
+
+-- A failed age check is remembered by a browser token so changing the date does not get through.
+create table if not exists age_blocks (
+  browser_hash text primary key,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists auth_challenges (
+  nonce text primary key,
+  wallet text not null,
+  expires_at timestamptz not null
+);
+
+-- One row per budget setup. Each setup gets its own session key, derived on the server from the
+-- setup id, so a budget is only accepted from the browser that was issued that key.
+create table if not exists setups (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  used_at timestamptz
+);
+
+-- Fixed-window request counters for rate limits.
+create table if not exists rate_limits (
+  bucket text not null,
+  window_start timestamptz not null,
+  hits int not null default 0,
+  primary key (bucket, window_start)
+);
+
+-- Short-lived quotes, so repeat requests for the same choice do not pay for new chain reads.
+create table if not exists quote_cache (
+  cache_key text primary key,
+  body jsonb not null,
+  expires_at timestamptz not null
+);
+
+alter table budgets add column if not exists key_id uuid references setups(id);

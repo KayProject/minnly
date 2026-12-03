@@ -1,63 +1,47 @@
 # API
 
-All routes are on the web app. Amounts in requests and responses are decimal strings in USDT unless named `*_units`.
+Every route answers JSON. Errors are `{ "error": "<code>" }` with an HTTP status. Every request that changes something (anything but GET) must carry an `Origin` header matching the site, so another site cannot act with a giver's cookie.
 
-## Giver
+## Setup
 
-### POST /api/parse
-Reads plain words into fields. Nothing is saved.
-```json
-{ "text": "send Tolu $20 for her birthday on Friday" }
-→ { "person": "Tolu", "amount": "20", "date": "2026-12-04", "message": null, "occasion": "birthday", "unknown": [] }
-```
-`unknown` lists fields the giver must fill before confirming.
+| Route | Who | Does |
+|---|---|---|
+| `POST /api/age` `{ dob }` | anyone, 10 an hour per IP | Neutral age check. Stores only pass or fail; a failure is remembered for the browser. |
+| `GET /api/contract` | anyone | `{ ready, giftsContract, chainId }`. Setup stays closed until `ready`. |
+| `POST /api/budget/key` | after the age check, 10 an hour per IP | Issues a session key for this setup only: `{ address, publicKey, giftsContract }`. The setup id stays in an httpOnly cookie. |
+| `POST /api/budget` `{ displayName, session, grantTx }` | the same browser | Accepted only if the wallet holds this setup's key onchain, the key is not an admin key, and the session allows nothing beyond `approve` on USDT and `create` on the gift contract. Signs the giver in. |
 
-### POST /api/gifts
-Creates a scheduled gift for a person on the giver's list.
-```json
-{ "personId": "…", "amount": "20", "dueDate": "2026-12-04", "message": "Happy birthday" }
-→ { "id": "…", "status": "scheduled", "dueAt": "…" }
-```
-Errors: `not_on_list`, `over_cap`, `budget_revoked`, `budget_expired`.
+## Giver (signed in)
 
-### POST /api/gifts/:id/send
-Sends a scheduled gift now.
-`→ { "status": "waiting", "tx": "0x…", "link": "https://…/g/…" }`
-
-### GET /api/gifts/:id/link
-Returns the link again while the gift is unclaimed.
-
-### POST /api/budget/revoke-record
-Records a revoke the giver signed in the browser. `{ "tx": "0x…" }`
-
-### People and occasions
-`GET/POST/DELETE /api/people`, `GET/POST/PATCH/DELETE /api/occasions`.
+| Route | Does |
+|---|---|
+| `GET /api/me` | Budget, spend this month, wallet balance, people, occasions, gifts, weekly counts. |
+| `POST /api/parse` `{ text }` | Plain words to a form: person, amount, date, message, occasion, repeat. 40 an hour. Never schedules anything by itself. |
+| `GET/POST /api/people`, `DELETE /api/people/:id` | The gift list. A person with gifts cannot be deleted. |
+| `GET/POST /api/occasions`, `DELETE /api/occasions/:id` | Yearly occasions. |
+| `POST /api/gifts` `{ personId \| personName, amount, dueDate, message }` | Schedules a gift after checking list, cap, end date and switch-off. |
+| `POST /api/gifts/:id/send` | Sends now, through the same path as the daily run. |
+| `GET /api/gifts/:id/link` | The gift link, decrypted for its giver only. |
+| `POST /api/budget/revoked` `{ tx }` | Records a switch-off the giver signed with their passkey. |
+| `POST /api/auth/signout` | Ends the session. |
 
 ## Recipient
 
-### GET /api/gifts/quote?secret=…&route=currency&token=cNGN
-```json
-→ { "amount": "20", "route": "currency", "token": "cNGN",
-    "local": { "usdt": "3.99", "out": "5750.12" }, "dollars": "16.01",
-    "expiresAt": "…" }
-```
-Routes: `currency` (with `token`), `gold`, `dollars`, `crypto` (with `token`: USDT, USDC, CELO).
+A gift id is public onchain, so none of these answer without proof from the link's key. `proof` is the claim key's signature over `Open Minnly gift <id>`.
 
-### POST /api/gifts/claim
-```json
-{ "secret": "…", "route": "gold", "to": "0x…", "quoteId": "…" }
-→ { "status": "claimed", "txs": ["0x…"], "received": [{ "token": "XAUT0", "amount": "0.005397" }] }
-```
-Errors: `already_claimed`, `returned`, `quote_expired`, `bad_address`.
+| Route | Limits | Does |
+|---|---|---|
+| `POST /api/claim/:id/open` `{ proof }` | 60 per 10 min per IP | Amount, giver's name, message, status, return date. |
+| `POST /api/claim/:id/quote` `{ choice, proof }` | 60 per 10 min per IP; answers cached 20 s | Live amounts and the exact terms to sign. `choice` is currency (with corridor), gold, dollars, or crypto (USDT, USDC, CELO). |
+| `POST /api/claim/:id` `{ to, sig, choice, terms }` | 10 per 10 min per IP, 5 per gift | Claims to `to`. `sig` is EIP-712 over the terms. Refuses the zero address, token contracts, the gift contract and the agent. |
+| `POST /api/claim/:id/pass` `{ newClaimKey, sig, name }` | as above | Moves the gift to a new key; the old link stops working. |
 
-### POST /api/gifts/pass
-`{ "secret": "…", "name": "Ada" } → { "link": "https://…/g/…" }`
+Every send from the agent wallet (claims, passes, returns) runs under one database lock, so two never share a nonce and a currency claim only forwards the balance change it caused.
 
 ## Agent and cron
 
-| Route | Purpose |
+| Route | Does |
 |---|---|
-| `GET /api/cron/due` | Sends due gifts. Header `Authorization: Bearer $CRON_SECRET` |
-| `GET /api/cron/returns` | Refunds gifts past their window |
-| `GET /api/agent/spend` | Public buy spend log |
-| `GET /.well-known/agent-registration.json` | ERC-8004 registration file |
+| `GET /api/cron/daily` | `Authorization: Bearer $CRON_SECRET` (16+ characters, compared in constant time). Schedules this year's occasions, sends due gifts, returns gifts past their window. |
+| `GET /api/agent/spend` | Public log of paid reads on buy. |
+| `GET /.well-known/agent-registration.json` | ERC-8004 registration file. |

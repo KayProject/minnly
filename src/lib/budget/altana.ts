@@ -1,8 +1,9 @@
 import "server-only";
 import { createClient, CELO, deserializeSession, signerFromPrivateKey, type SerializedSession } from "@altananetwork/sdk";
-import { encodeFunctionData, erc20Abi, toHex, type Address, type Hex } from "viem";
+import { encodeFunctionData, erc20Abi, type Address, type Hex } from "viem";
 import { ATTRIBUTION_TAG, USDT } from "../chain/constants";
 import { giftsAbi } from "../gifts/abi";
+import { sessionKeyFor } from "./keys";
 
 /** Every budget-wallet transaction carries `altana,celo_bd040b962803`. */
 export function altana() {
@@ -23,23 +24,17 @@ export function budgetPermissions(giftsContract: Address, capUnits: bigint) {
   };
 }
 
-/** The agent's key that holds every giver's session, kept only in the server environment. */
-function sessionSigner() {
-  const key = process.env.SESSION_SIGNER_KEY as Hex | undefined;
-  if (!key) throw new Error("SESSION_SIGNER_KEY is not set");
-  return signerFromPrivateKey(key);
-}
-
 /**
  * Sends one gift from a giver's budget wallet: approve exactly the gift amount, then create the
  * gift, in one bundle under the session. A cap, allowlist or expiry breach fails onchain.
  */
 export async function sendFromBudget(
   stored: SerializedSession,
+  keyId: string,
   giftsContract: Address,
   gift: { id: Hex; claimKey: Address; amount: bigint; expiresAt: number },
 ) {
-  const session = deserializeSession(stored, sessionSigner());
+  const session = deserializeSession(stored, signerFromPrivateKey(sessionKeyFor(keyId)));
   const result = await altana().execute({
     session,
     feeToken: USDT,
@@ -54,4 +49,3 @@ export async function sendFromBudget(
   return { status: result.status, hash: result.transactionHash, code: result.statusCode };
 }
 
-export const newSessionSignerKey = () => toHex(crypto.getRandomValues(new Uint8Array(32)));

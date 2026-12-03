@@ -18,7 +18,8 @@ Postgres. Amounts are integers in token base units (USDT has 6 decimals) and are
 | Column | Type | Notes |
 |---|---|---|
 | giver_id | uuid pk fk | |
-| session_enc | bytea | Serialized session key, encrypted |
+| session_json | jsonb | The granted session: wallet, session public key, permissions, expiry. No key material |
+| key_id | uuid fk setups | Which setup's derived key the session was granted to |
 | cap_units | bigint | Per period |
 | period | text | `month` |
 | expires_at | timestamptz | |
@@ -62,3 +63,13 @@ Index `(status, due_at)` for the sender, `(status, expires_at)` for the return s
 ## Locking
 
 The sender takes `SELECT … FOR UPDATE SKIP LOCKED` on due gifts and moves each to `sending` inside the same transaction, so two cron runs never take the same gift.
+
+### setups
+`id uuid pk, created_at, used_at`. One per budget setup. The session key for a setup is derived on the server from `SESSION_SIGNER_KEY` and the id, so it is never stored. A setup is used once and expires after an hour.
+
+### rate_limits
+`bucket text, window_start timestamptz, hits int`, primary key `(bucket, window_start)`. Buckets hold a hashed IP or a giver id, never a raw IP.
+
+### quote_cache
+`cache_key text pk, body jsonb, expires_at`. Recent quotes per gift and choice, so repeated requests do not pay for new chain reads.
+
