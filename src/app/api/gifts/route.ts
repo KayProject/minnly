@@ -6,7 +6,7 @@ import { parseUsd } from "@/lib/gifts/split";
 
 export const POST = route(async (req: Request) => {
   const g = await requireGiver();
-  const b = await body<{ personId?: string; personName?: string; amount: string; dueDate: string; message?: string }>(req);
+  const b = await body<{ personId?: string; personName?: string; amount: string; dueDate: string; message?: string; fromName?: string }>(req);
   let personId = b.personId;
   if (!personId && b.personName) {
     const [p] = await db()`select id from people where giver_id = ${g.id} and lower(name) = lower(${b.personName.trim()})`;
@@ -16,5 +16,5 @@ export const POST = route(async (req: Request) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.dueDate ?? "")) throw new HttpError(400, "bad_date");
   const today = new Date().toISOString().slice(0, 10);
   const due = b.dueDate <= today ? new Date() : new Date(`${b.dueDate}T08:00:00Z`);
-  return json(await scheduleGift(g.id, personId, parseUsd(b.amount), due, b.message?.slice(0, 280) || null));
+  return json(await scheduleGift(g.id, personId, parseUsd(b.amount), due, b.message?.slice(0, 280) || null, null, b.fromName));
 });

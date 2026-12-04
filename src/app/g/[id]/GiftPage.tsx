@@ -1,29 +1,36 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import { formatUnits, isAddress, type Address, type Hex } from "viem";
 import { PillButton } from "@/ui/kit/PillButton";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
-import { GiftPanel } from "@/ui/parts/GiftPanel";
+import { AppShell, StepNav } from "@/ui/app/AppShell";
+import { Details } from "@/ui/app/Sheet";
+import { Loading } from "@/ui/app/Loading";
+import { SlideToConfirm } from "@/ui/kit/SlideToConfirm";
+import { AssetMark, AssetStack, type Asset } from "@/ui/parts/AssetMark";
+import { QuoteCard, type Place, type QuoteRow } from "@/ui/app/QuoteCard";
 import { CHAIN_ID, CORRIDORS, type Corridor } from "@/lib/chain/constants";
 import { giftLink, newClaimKey, readFragment, Route, signClaim, signOpen } from "@/lib/gifts/claimKey";
 import { formatUsd } from "@/lib/gifts/split";
 
 type View = { id: Hex; amountUnits: string; message: string | null; from: string; status: string; expiresAt: string | null; claim: { route: string; token: string; txs: string[] } | null };
+type Step = "open" | "choose" | "details" | "confirm";
 type Kind = "currency" | "gold" | "dollars" | "crypto" | "pass";
 type Choice = { route: "currency"; corridor: Corridor } | { route: "gold" } | { route: "dollars" } | { route: "crypto"; token: "USDT" | "USDC" | "CELO" };
 type Line = { token: string; units: string; decimals: number };
 type Quote = { validUntil: string; receive: Line[]; terms: { route: Route; tokenOut?: Address; fee?: number; minOut?: string; localAmount?: string }; note?: string };
 
-const CURRENCIES = (Object.keys(CORRIDORS) as Corridor[]).map((k) => ({ value: k, label: CORRIDORS[k].name, hint: k }));
-const CRYPTO = [{ value: "USDT", label: "USDT" }, { value: "USDC", label: "USDC" }, { value: "CELO", label: "CELO" }];
-const NAMES: Record<string, string> = { XAUT0: "oz of gold (XAUT0)", USDT: "USDT", USDC: "USDC", CELO: "CELO" };
-const OPTIONS: [Kind, string, string][] = [
-  ["currency", "My own money", "Naira, rupiah, reais or pesos"],
-  ["gold", "Gold", "Real gold, held in your wallet"],
-  ["dollars", "Dollars", "Kept as USDT"],
-  ["crypto", "Send to my wallet or exchange", "USDT, USDC or CELO"],
-  ["pass", "Pass it on", "Make it a gift for someone else"],
+const CORRIDOR_LIST = Object.keys(CORRIDORS) as Corridor[];
+const CURRENCIES = CORRIDOR_LIST.map((k) => ({ value: k, label: CORRIDORS[k].name, icon: <AssetMark asset={{ flag: k }} size={24} /> }));
+const CRYPTO = (["USDT", "USDC", "CELO"] as const).map((t) => ({ value: t, label: t, icon: <AssetMark asset={{ token: t }} size={24} /> }));
+const ISO: Record<string, string> = { cNGN: "NGN", IDRX: "IDR", wBRL: "BRL", wARS: "ARS", wCOP: "COP", wMXN: "MXN" };
+const OPTIONS: { kind: Kind; title: string; mark: (c: Corridor) => Asset; more?: Asset[]; sub?: string }[] = [
+  { kind: "currency", title: "My own money", mark: (c) => ({ flag: c }), more: CORRIDOR_LIST.map((k) => ({ flag: k })) },
+  { kind: "gold", title: "Gold", mark: () => ({ gold: true }), sub: "Real gold, yours to keep" },
+  { kind: "dollars", title: "Dollars", mark: () => ({ flag: "USD" }), sub: "Holds its value" },
+  { kind: "crypto", title: "Crypto", mark: () => ({ wallet: true }), more: [{ token: "USDT" }, { token: "USDC" }, { token: "CELO" }] },
+  { kind: "pass", title: "Pass it on", mark: () => ({ gift: true }), sub: "Gift it to someone else" },
 ];
 
 const ERRORS: Record<string, string> = {
@@ -47,11 +54,35 @@ function guessCurrency(): Corridor {
   return "cNGN";
 }
 
-const show = (r: Line) => {
+/** Plain money words: ₦28,983.32, $20.00, 0.0054 oz of gold. Token names only for someone who chose crypto. */
+const show = (r: Line, asCrypto = false) => {
   const n = Number(formatUnits(BigInt(r.units), r.decimals));
-  const gold = r.token === "XAUT0";
-  return `${n.toLocaleString(undefined, { maximumFractionDigits: gold ? 6 : 2, minimumFractionDigits: gold ? 4 : 2 })} ${NAMES[r.token] ?? r.token}`;
+  if (r.token === "XAUT0") return `${n.toLocaleString(undefined, { maximumFractionDigits: 6, minimumFractionDigits: 4 })} oz of gold`;
+  if (asCrypto) return `${n.toLocaleString(undefined, { maximumFractionDigits: r.token === "CELO" ? 4 : 2, minimumFractionDigits: 2 })} ${r.token}`;
+  const iso = ISO[r.token] ?? (r.token === "USDT" || r.token === "USDC" ? "USD" : null);
+  if (!iso) return `${n.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${r.token}`;
+  return n.toLocaleString(undefined, { style: "currency", currency: iso, currencyDisplay: "narrowSymbol" });
 };
+const PLACES: Record<Corridor, Place> = {
+  cNGN: { src: "/places/ng.webp", label: "Lagos" },
+  IDRX: { src: "/places/id.webp", label: "Jakarta" },
+  wBRL: { src: "/places/br.webp", label: "Rio de Janeiro" },
+  wARS: { src: "/places/ar.webp", label: "Buenos Aires" },
+  wCOP: { src: "/places/co.webp", label: "Bogotá" },
+  wMXN: { src: "/places/mx.webp", label: "Mexico City" },
+};
+const money = (n: number, iso: string, digits?: number) => n.toLocaleString(undefined, { style: "currency", currency: iso, currencyDisplay: "narrowSymbol", maximumFractionDigits: digits });
+/** How much of what they get, per dollar of the gift (or dollars per unit, for gold and CELO). */
+function rateOf(r: Line, usd: number): string {
+  const n = Number(formatUnits(BigInt(r.units), r.decimals));
+  if (!n || !usd) return "";
+  if (ISO[r.token]) return `${money(n / usd, ISO[r.token], 2)} per $1`;
+  if (r.token === "XAUT0") return `${money(usd / n, "USD", 0)} per oz`;
+  if (r.token === "CELO") return `${money(usd / n, "USD", 3)} per CELO`;
+  return "1 to 1 with the dollar";
+}
+/** What the gift is actually paid out in, for the details panel. */
+const paidAs = (r: Line) => (r.token === "XAUT0" ? "XAUt0 (Tether Gold)" : r.token);
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 async function post<T>(path: string, data: unknown): Promise<T> {
@@ -87,7 +118,15 @@ export function GiftPage() {
   const [crypto, setCrypto] = useState<"USDT" | "USDC" | "CELO">("USDT");
   const [to, setTo] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [step, setStep] = useState<Step>("open");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  // Each new step moves focus to its heading, so screen readers announce it.
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    heading.current?.focus();
+    window.scrollTo({ top: 0 });
+  }, [step]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ txs: string[]; receive: Line[] } | null>(null);
@@ -125,7 +164,7 @@ export function GiftPage() {
   /** Every change of choice drops the old price and any half-finished confirmation. */
   function pick(next: { kind?: Kind; corridor?: Corridor; crypto?: "USDT" | "USDC" | "CELO" }) {
     setQuote(null);
-    setConfirming(false);
+    if (step === "confirm") setStep("details");
     setError(null);
     if (next.kind) {
       setKind(next.kind);
@@ -184,7 +223,7 @@ export function GiftPage() {
       setDone({ txs: j.txs, receive: quote.receive });
     } catch (e) {
       setError(explain((e as Error).message));
-      setConfirming(false);
+      setStep("details");
     } finally {
       setBusy(false);
     }
@@ -216,124 +255,202 @@ export function GiftPage() {
     }
   }
 
-  if (key === undefined) return <p className="muted" aria-live="polite">Opening your gift…</p>;
-  if (key === null) return <p className="note bad">This link is missing its last part, after the # sign. Ask the person who sent it for the whole link.</p>;
-  if (openError) return <p className="note bad" role="alert">{openError}</p>;
-  if (!view) return <p className="muted" aria-live="polite">Opening your gift…</p>;
+  type Screen = { gift?: "closed" | "open" | "none"; at?: string; nav?: React.ReactNode; actions?: React.ReactNode };
+  const shell = (children: React.ReactNode, o: Screen = {}) => (
+    <AppShell gift={o.gift ?? "closed"} step={o.at ?? "status"} nav={o.nav} actions={o.actions}>
+      {children}
+      <Loading show={busy} label={kind === "pass" ? "Passing it on" : "Sending it to your wallet"} />
+    </AppShell>
+  );
+  if (key === undefined) return shell(<Loading show label="Opening your gift" />, { gift: "none" });
+  if (key === null) return shell(<p className="ap-error" role="alert">This link is missing its last part, after the # sign. Ask the person who sent it for the whole link.</p>);
+  if (openError) return shell(<p className="ap-error" role="alert">{openError}</p>);
+  if (!view) return shell(<Loading show label="Opening your gift" />, { gift: "none" });
 
   const amount = formatUsd(BigInt(view.amountUnits)).replace(/\.00$/, "");
-  const panel = <GiftPanel amount={amount} from={view.from} message={view.message} />;
+  const expires = view.expiresAt && new Date(view.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const asCrypto = kind === "crypto";
+  const reveal = (
+    <div className="ap-head">
+      <p className="ap-eyebrow">A gift from {view.from}</p>
+      <div className="ap-figure is-red"><strong>${amount}</strong></div>
+      {view.message && <p className="ap-message">{view.message}</p>}
+    </div>
+  );
+  const details = (rows: React.ReactNode) => <Details>{rows}</Details>;
 
-  if (done || view.status === "claimed")
-    return (
-      <div className="stack-lg">
-        {panel}
-        <section className="card stack">
-          <h1 className="title2">It&apos;s yours</h1>
+  if (done || view.status === "claimed") {
+    const txs = done?.txs ?? view.claim?.txs ?? [];
+    return shell(
+      <>
+        {reveal}
+        <section className="ap-group" aria-label="Received">
+          <p className="ap-title" style={{ textAlign: "center" }}>It&apos;s yours</p>
           {done ? (
-            <ul style={{ margin: 0, paddingLeft: 20 }}>{done.receive.map((r) => <li key={r.token}><strong>{show(r)}</strong></li>)}</ul>
+            <ul className="ap-rows">{done.receive.map((r) => <li className="ap-row" key={r.token}><span className="ap-row-t"><strong>{show(r, asCrypto)}</strong></span><span className="ap-row-v">In your wallet</span></li>)}</ul>
           ) : (
-            <p className="muted">This gift has been opened.</p>
+            <p className="ap-quiet">This gift has been opened.</p>
           )}
-          {to && done && <p className="muted" style={{ margin: 0 }}>Sent to {short(to)}.</p>}
-          {(done?.txs ?? view.claim?.txs ?? []).map((t) => <a key={t} href={`https://celoscan.io/tx/${t}`} rel="noreferrer" target="_blank">See the transaction on Celo</a>)}
+          {txs.length > 0 && details(
+            <>
+              {done && <p>Paid out on the Celo network as {done.receive.map(paidAs).join(" and ")}{to ? <> to <code>{short(to)}</code></> : null}.</p>}
+              {txs.map((t) => <a key={t} className="ap-link" href={`https://celoscan.io/tx/${t}`} rel="noreferrer" target="_blank">See the transaction</a>)}
+            </>,
+          )}
         </section>
-      </div>
+      </>,
+      { gift: "open", at: "done" },
     );
-  if (view.status === "returned") return <div className="stack-lg">{panel}<p className="note">Nobody opened this gift within 60 days, so it went back to {view.from}.</p></div>;
-  if (view.status === "passed") return <div className="stack-lg">{panel}<p className="note">This gift was passed on to someone else.</p></div>;
-  if (view.status !== "waiting") return <div className="stack-lg">{panel}<p className="note">This gift is on its way. Open the link again in a minute.</p></div>;
+  }
+  if (view.status === "returned") return shell(<>{reveal}<p className="ap-note">Nobody opened this gift within 60 days, so it went back to {view.from}.</p></>);
+  if (view.status === "passed") return shell(<>{reveal}<p className="ap-note">This gift was passed on to someone else.</p></>, { gift: "open" });
+  if (view.status !== "waiting") return shell(<>{reveal}<p className="ap-note">This gift is on its way. Open the link again in a minute.</p></>);
 
-  const addressError = to && !isAddress(to) ? "That isn't a Celo wallet address. It starts with 0x and has 42 characters." : null;
-  const receiving = quote?.receive.map(show).join(" and ");
+  if (step === "open")
+    return shell(
+      <>
+        {reveal}
+        {expires && <p className="ap-quiet">If nobody opens this gift by {expires}, it goes back to {view.from} in full.</p>}
+      </>,
+      { at: "open", actions: <PillButton onClick={() => setStep("choose")}>Choose what it becomes</PillButton> },
+    );
 
-  return (
-    <div className="stack-lg">
-      {panel}
-      <section className="stack">
-        <h1 className="title2">What should it become?</h1>
-        <div className="list" role="group" aria-label="Choices">
-          {OPTIONS.map(([k, t, s]) => (
-            <button key={k} type="button" className="item" aria-pressed={kind === k} disabled={busy} onClick={() => pick({ kind: k })}>
-              <span><strong>{t}</strong><span className="sub">{s}</span></span>
-              <span className="check" aria-hidden="true" />
+  const addressError = to && !isAddress(to) ? "That isn't a wallet address. It starts with 0x and has 42 characters." : null;
+  const receiving = quote?.receive.map((r) => show(r, asCrypto)).join(" and ");
+  const option = OPTIONS.find((o) => o.kind === kind);
+  const here = corridor ?? "cNGN";
+  const n = step === "choose" ? 1 : step === "details" ? 2 : 3;
+  const total = kind === "pass" ? 2 : 3;
+  const nav = (target?: Step) => (
+    <StepNav label="Your gift" n={n} total={total} disabled={busy} onBack={target ? () => { setError(null); setStep(target); } : undefined} />
+  );
+  const title = (t: string, sub?: string) => (
+    <div className="ap-head">
+      <p className="ap-eyebrow">${amount} from {view.from}</p>
+      <h1 className="ap-title" ref={heading} tabIndex={-1}>{t}</h1>
+      {sub && <p className="ap-sub">{sub}</p>}
+    </div>
+  );
+
+  if (step === "choose")
+    return shell(
+      <>
+        {title("What should it become?", "You can only choose once.")}
+        <div className="ap-choices" role="radiogroup" aria-label="What should it become?">
+          {OPTIONS.map((o) => (
+            <button key={o.kind} type="button" role="radio" className="ap-choice has-mark" aria-checked={kind === o.kind} onClick={() => pick({ kind: o.kind })}>
+              <AssetMark asset={o.mark(here)} />
+              <span className="ap-choice-t">
+                {o.title}
+                {o.more ? <AssetStack assets={o.more} size={18} /> : o.sub ? <small>{o.sub}</small> : null}
+              </span>
+              <span className="ap-dot" aria-hidden="true" />
             </button>
           ))}
         </div>
-      </section>
+      </>,
+      { gift: "none", at: "choose", nav: nav("open"), actions: <PillButton disabled={!kind} onClick={() => setStep("details")}>Continue</PillButton> },
+    );
 
+  if (kind === "pass")
+    return shell(
+      passLink ? (
+        <>
+          {title("Passed on", "Send this link to them privately. Whoever opens it can claim the gift, and your old link no longer works.")}
+          <p className="ap-key">{passLink}</p>
+        </>
+      ) : (
+        <>
+          {title("Pass it on", "You'll get a new link to send them. This link stops working once you do.")}
+          <form id="pass" className="ap-group" onSubmit={(e) => { e.preventDefault(); passOn(); }}>
+            <label className="ap-group"><span className="ap-label">Who is it for? (optional)</span><input className="ap-input" maxLength={60} value={passName} onChange={(e) => setPassName(e.target.value)} /></label>
+          </form>
+          {error && <p className="ap-error" role="alert">{error}</p>}
+        </>
+      ),
+      {
+        gift: "none",
+        at: passLink ? "passed" : "pass",
+        nav: nav(passLink ? undefined : "choose"),
+        actions: passLink
+          ? <PillButton chip={false} onClick={sharePass}>{copied ? "Copied" : "Share link"}</PillButton>
+          : <PillButton type="submit" form="pass" disabled={busy}>{busy ? "Passing on…" : "Pass it on"}</PillButton>,
+      },
+    );
+
+  if (step === "confirm" && quote && isAddress(to))
+    return shell(
+      <>
+        {title("Send it", "Once sent, it can't be undone.")}
+        <ul className="ap-rows">
+          <li className="ap-row"><span className="ap-row-t">You&apos;ll receive</span><span className="ap-row-v"><strong>{receiving}</strong></span></li>
+          <li className="ap-row"><span className="ap-row-t">As</span><span className="ap-row-v ap-row-mark">{option && <AssetMark asset={option.mark(here)} size={20} />}{kind === "currency" && corridor ? CORRIDORS[corridor].name : option?.title}</span></li>
+          <li className="ap-row"><span className="ap-row-t">To</span><span className="ap-row-v"><code>{short(to)}</code></span></li>
+        </ul>
+        {error && <p className="ap-error" role="alert">{error}</p>}
+        {details(<p>Paid out on the Celo network as {quote.receive.map(paidAs).join(" and ")}. The network fee is paid by Minnly.</p>)}
+      </>,
+      { gift: "none", at: "confirm", nav: nav("details"), actions: <SlideToConfirm label="Slide to send it" busyLabel="Sending to your wallet…" busy={busy} onConfirm={claim} /> },
+    );
+
+  const usd = Number(view.amountUnits) / 1e6;
+  const place: Place =
+    kind === "currency" ? PLACES[here] : kind === "gold" ? { src: "/marks/gold.webp", label: "Gold", mark: true } : kind === "crypto" ? { src: `/marks/${crypto.toLowerCase()}.svg`, label: crypto, mark: true } : { src: "/places/us.webp", label: "New York" };
+  const quoteRows: QuoteRow[] = quote
+    ? [
+        { label: "You get", value: receiving ?? "", strong: true },
+        { label: "Rate", value: rateOf(quote.receive[0], usd), wide: true },
+        { label: "Price", value: "Live" },
+        { label: "Arrives", value: "In seconds" },
+      ]
+    : [];
+  const detailTitle = kind === "currency" ? "Which currency?" : kind === "crypto" ? "Which token?" : kind === "gold" ? "Gold" : "Dollars";
+  return shell(
+    <>
+      {title(detailTitle)}
       {kind === "currency" && corridor && <SelectMenu label="Currency" value={corridor} options={CURRENCIES} onChange={(v) => pick({ corridor: v as Corridor })} />}
       {kind === "crypto" && <SelectMenu label="Token" value={crypto} options={CRYPTO} onChange={(v) => pick({ crypto: v as "USDT" | "USDC" | "CELO" })} />}
 
-      {kind === "pass" ? (
-        <section className="card stack">
-          {passLink ? (
-            <>
-              <h2 className="title3">Passed on</h2>
-              <p className="muted">Send this link to them privately: whoever opens it can claim the gift. Your old link no longer works.</p>
-              <div className="note" style={{ wordBreak: "break-all" }}>{passLink}</div>
-              <PillButton chip={false} onClick={sharePass}>{copied ? "Copied" : "Share link"}</PillButton>
-            </>
-          ) : (
-            <>
-              <label className="field"><span>Who is it for? (optional)</span><input className="input" maxLength={60} value={passName} onChange={(e) => setPassName(e.target.value)} /></label>
-              <p className="foot" style={{ margin: 0 }}>You&apos;ll get a new link to send them. This link stops working once you do.</p>
-              <PillButton disabled={busy} onClick={passOn}>{busy ? "Passing on…" : "Pass it on"}</PillButton>
-            </>
-          )}
-        </section>
-      ) : kind ? (
-        <section className="card stack">
-          <h2 className="title3">You&apos;ll receive</h2>
-          {quote ? (
-            <ul style={{ margin: 0, paddingLeft: 20 }}>{quote.receive.map((r) => <li key={r.token}><strong>{show(r)}</strong></li>)}</ul>
-          ) : (
-            !error && <p className="muted" aria-live="polite">Getting a live price…</p>
-          )}
-          {quote?.note === "no_depth" && corridor && <p className="foot">There isn&apos;t enough {CORRIDORS[corridor].name} on offer right now, so this arrives as USDT. You can convert it later.</p>}
-          {quote && quote.receive.length > 1 && <p className="foot">Only part of it can be converted right now. The rest arrives as USDT.</p>}
+      <QuoteCard
+        place={place}
+        loading={!quote && !error}
+        rows={quoteRows}
+        note={quote?.note === "no_depth" && corridor ? `There isn't enough ${CORRIDORS[corridor].name} on offer right now, so this arrives in dollars.` : quote && quote.receive.length > 1 ? "Only part of it can be changed right now. The rest arrives in dollars." : null}
+      />
 
-          {!confirming ? (
-            <>
-              <label className="field">
-                <span>{minipay ? "Your MiniPay wallet" : "Your Celo wallet address"}</span>
-                <input
-                  className="input"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value.trim())}
-                  placeholder="0x…"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  readOnly={minipay && isAddress(to)}
-                  aria-invalid={Boolean(addressError)}
-                  aria-describedby="to-help"
-                />
-              </label>
-              {addressError ? (
-                <p id="to-help" className="foot" style={{ margin: 0, color: "var(--accent-text)" }}>{addressError}</p>
-              ) : kind === "crypto" ? (
-                <p id="to-help" className="foot" style={{ margin: 0 }}>Sending to an exchange? Check it accepts {crypto} on the Celo network. Tokens sent to an address that doesn&apos;t support Celo can be lost.</p>
-              ) : null}
-              {!minipay && hasWallet && <PillButton chip={false} variant="ghost" onClick={useWallet}>Use my wallet</PillButton>}
-              <PillButton disabled={!quote || !isAddress(to)} onClick={() => setConfirming(true)}>Continue</PillButton>
-            </>
-          ) : (
-            <div className="stack">
-              <p className="note" style={{ margin: 0 }}>
-                <strong>{receiving}</strong> goes to <strong style={{ fontFamily: "ui-monospace, monospace" }}>{short(to)}</strong>. Once sent, it can&apos;t be undone.
-              </p>
-              <div className="row">
-                <PillButton disabled={busy} onClick={claim}>{busy ? "Sending to your wallet…" : "Yes, send it"}</PillButton>
-                <PillButton chip={false} variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>Change</PillButton>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {error && <p className="note bad" role="alert">{error}</p>}
-      {view.expiresAt && <p className="foot">If nobody opens this gift by {new Date(view.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}, it goes back to {view.from} in full.</p>}
-    </div>
+      <form id="to" className="ap-group" onSubmit={(e) => { e.preventDefault(); if (quote && isAddress(to)) setStep("confirm"); }}>
+        <label className="ap-group">
+          <span className="ap-label">{minipay ? "Your MiniPay wallet" : "Your wallet address"}</span>
+          <input
+            className="ap-input is-mono"
+            value={to}
+            onChange={(e) => setTo(e.target.value.trim())}
+            placeholder="0x…"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            readOnly={minipay && isAddress(to)}
+            aria-invalid={Boolean(addressError)}
+            aria-describedby="to-help"
+          />
+        </label>
+        <p id="to-help" className={`ap-hint is-two${addressError ? " is-bad" : ""}`}>
+          {addressError ?? (asCrypto ? `Sending to an exchange? Check it accepts ${crypto} on the Celo network, or the tokens can be lost.` : "MiniPay and Valora wallets both work.")}
+        </p>
+      </form>
+      {error && <p className="ap-error" role="alert">{error}</p>}
+      {!asCrypto && details(<p>Minnly pays out on the Celo network, so any Celo wallet can receive it.{quote ? <> This one arrives as {quote.receive.map(paidAs).join(" and ")}.</> : null}</p>)}
+    </>,
+    {
+      gift: "none",
+      at: "details",
+      nav: nav("choose"),
+      actions: (
+        <>
+          <PillButton type="submit" form="to" disabled={!quote || !isAddress(to)}>Continue</PillButton>
+          {!minipay && hasWallet && <button type="button" className="ap-link" onClick={useWallet}>Use my wallet</button>}
+        </>
+      ),
+    },
   );
 }

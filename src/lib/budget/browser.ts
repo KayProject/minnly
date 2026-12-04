@@ -3,6 +3,7 @@ import { createClient, CELO, deserializeSession, serializeSession, type Serializ
 import { ATTRIBUTION_TAG, USDT } from "../chain/constants";
 import type { Address, Hex } from "viem";
 import { publicKeyToAddress } from "viem/accounts";
+import { PREVIEW, previewWallet } from "../preview";
 
 export const altanaBrowser = () => createClient({ chains: [CELO], appCode: ATTRIBUTION_TAG });
 
@@ -19,10 +20,12 @@ function publicSigner(publicKey: Hex): Signer {
 }
 
 export async function createBudgetWallet() {
+  if (PREVIEW) return previewWallet() as ReturnType<ReturnType<typeof altanaBrowser>["createPasskeyWallet"]>;
   return altanaBrowser().createPasskeyWallet({ name: "Minnly gifting budget" });
 }
 
 export async function recoverBudgetWallet() {
+  if (PREVIEW) return previewWallet() as ReturnType<ReturnType<typeof altanaBrowser>["recoverFromPasskey"]>;
   return altanaBrowser().recoverFromPasskey();
 }
 
@@ -33,6 +36,7 @@ type Wallet = Awaited<ReturnType<typeof createBudgetWallet>>;
  * and an end date. Signed with the giver's passkey; enforced onchain.
  */
 export async function grantBudget(wallet: Wallet, agent: { address: Address; publicKey: Hex; giftsContract: Address }, capUnits: bigint, expiry: number) {
+  if (PREVIEW) return { session: {} as SerializedSession, tx: null };
   const client = altanaBrowser();
   const session = await client.grantSession({
     wallet,
@@ -53,6 +57,7 @@ export async function grantBudget(wallet: Wallet, agent: { address: Address; pub
 
 /** Switches the agent off: one transaction, signed with the giver's passkey. */
 export async function revokeBudget(wallet: Wallet, stored: SerializedSession) {
+  if (PREVIEW) return null;
   const client = altanaBrowser();
   const session = deserializeSession(stored, publicSigner(stored.publicKey));
   const r = await client.revokeSession({ wallet, signer: wallet.signer, session } as Parameters<typeof client.revokeSession>[0]);

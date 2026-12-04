@@ -24,8 +24,7 @@ export async function issueSetupKey() {
  * so the post cannot name someone else's wallet. The session may do nothing beyond USDT approvals
  * and gift creation.
  */
-export async function registerBudget(input: { displayName: string; session: SerializedSession; grantTx: string | null; ageOk: boolean }) {
-  if (!input.ageOk) throw new HttpError(403, "age_check");
+export async function registerBudget(input: { session: SerializedSession; grantTx: string | null }) {
   const jar = await cookies();
   const setupId = jar.get(SETUP_COOKIE)?.value;
   if (!setupId || !/^[0-9a-f-]{36}$/.test(setupId)) throw new HttpError(400, "no_setup");
@@ -43,8 +42,6 @@ export async function registerBudget(input: { displayName: string; session: Seri
   if (!calls.length || !allowed) throw new HttpError(400, "session_too_broad");
   const spend = (s.permissions.spend ?? []).find((x) => x.token?.toLowerCase() === USDT.toLowerCase());
   if (!spend || !/^\d+$/.test(spend.limit)) throw new HttpError(400, "no_cap");
-  const name = String(input.displayName ?? "").trim().slice(0, 40);
-  if (!name) throw new HttpError(400, "no_name");
 
   let onchain = await keyOnWallet(s.walletAddress, key.address);
   for (let i = 0; !onchain && i < 4; i++) {
@@ -58,8 +55,8 @@ export async function registerBudget(input: { displayName: string; session: Seri
     const used = await tx`update setups set used_at = now() where id = ${setupId} and used_at is null returning id`;
     if (!used.length) throw new HttpError(400, "no_setup");
     const [g] = await tx`
-      insert into givers (budget_wallet, display_name, age_ok) values (${s.walletAddress.toLowerCase()}, ${name}, true)
-      on conflict (budget_wallet) do update set display_name = excluded.display_name
+      insert into givers (budget_wallet, display_name) values (${s.walletAddress.toLowerCase()}, '')
+      on conflict (budget_wallet) do update set budget_wallet = excluded.budget_wallet
       returning id`;
     await tx`
       insert into budgets (giver_id, session_json, key_id, cap_units, period, expires_at, grant_tx)

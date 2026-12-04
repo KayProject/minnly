@@ -30,9 +30,12 @@ export async function event(giftId: string | null, kind: string, detail: object 
 }
 
 /** Schedules a gift for a person on the giver's list. Nothing moves until it is due. */
-export async function scheduleGift(giverId: string, personId: string, amountUnits: bigint, dueAt: Date, message: string | null, occasionId: string | null = null) {
-  const [person] = await db()`select id from people where id = ${personId} and giver_id = ${giverId}`;
+/** Schedules a gift. `fromName` is the name this person knows the giver by; it is kept on the person for next time. */
+export async function scheduleGift(giverId: string, personId: string, amountUnits: bigint, dueAt: Date, message: string | null, occasionId: string | null = null, fromName?: string) {
+  const [person] = await db()`select id, from_name from people where id = ${personId} and giver_id = ${giverId}`;
   if (!person) throw new HttpError(400, "not_on_list");
+  const from = String(fromName ?? "").trim().slice(0, 40) || person.from_name;
+  if (!from) throw new HttpError(400, "no_from");
   if (amountUnits <= 0n || amountUnits > 1_000_000_000n) throw new HttpError(400, "bad_amount");
   const [b] = await db()`select cap_units, expires_at, revoked_at from budgets where giver_id = ${giverId}`;
   if (!b) throw new HttpError(400, "no_budget");
@@ -40,9 +43,10 @@ export async function scheduleGift(giverId: string, personId: string, amountUnit
   if (new Date(b.expires_at) < dueAt) throw new HttpError(400, "budget_expired");
   if (amountUnits > BigInt(b.cap_units)) throw new HttpError(400, "over_cap");
   const [g] = await db()`
-    insert into gifts (giver_id, person_id, occasion_id, amount_units, message, due_at)
-    values (${giverId}, ${personId}, ${occasionId}, ${amountUnits.toString()}, ${message}, ${dueAt})
+    insert into gifts (giver_id, person_id, occasion_id, amount_units, message, due_at, from_name)
+    values (${giverId}, ${personId}, ${occasionId}, ${amountUnits.toString()}, ${message}, ${dueAt}, ${from})
     returning id, status, due_at`;
+  if (from !== person.from_name) await db()`update people set from_name = ${from} where id = ${personId}`;
   await event(g.id, "scheduled", { dueAt });
   return g;
 }

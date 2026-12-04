@@ -6,7 +6,6 @@ create table if not exists givers (
   budget_wallet text unique not null,
   display_name text not null,
   passkey_id text,
-  age_ok boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -108,12 +107,6 @@ create table if not exists sessions (
   expires_at timestamptz not null
 );
 
--- A failed age check is remembered by a browser token so changing the date does not get through.
-create table if not exists age_blocks (
-  browser_hash text primary key,
-  created_at timestamptz not null default now()
-);
-
 create table if not exists auth_challenges (
   nonce text primary key,
   wallet text not null,
@@ -144,3 +137,8 @@ create table if not exists quote_cache (
 );
 
 alter table budgets add column if not exists key_id uuid references setups(id);
+
+-- The name each person knows the giver by ("Mum", "Uncle Seun"), and the name a gift was sent under.
+alter table people add column if not exists from_name text check (char_length(from_name) <= 40);
+alter table gifts add column if not exists from_name text check (char_length(from_name) <= 40);
+alter table givers alter column display_name set default '';

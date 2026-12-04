@@ -45,7 +45,8 @@ export async function openGift(id: string, proof: unknown): Promise<GiftView> {
 
 async function giftView(id: string): Promise<GiftView | null> {
   const [g] = await db()`
-    select g.chain_id, g.amount_units::text, g.message, g.status, g.expires_at, v.display_name,
+    select g.chain_id, g.amount_units::text, g.message, g.status, g.expires_at,
+           coalesce(nullif(g.from_name, ''), nullif(v.display_name, ''), 'Someone') as from_name,
            c.route, c.token, c.txs
     from gifts g join givers v on v.id = g.giver_id left join claims c on c.gift_id = g.id
     where g.chain_id = ${id}`;
@@ -54,7 +55,7 @@ async function giftView(id: string): Promise<GiftView | null> {
     id: g.chain_id,
     amountUnits: g.amount_units,
     message: g.message,
-    from: g.display_name,
+    from: g.from_name,
     status: g.status,
     expiresAt: g.expires_at ? new Date(g.expires_at).toISOString() : null,
     claim: g.route ? { route: g.route, token: g.token, txs: g.txs } : null,

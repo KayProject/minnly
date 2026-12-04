@@ -7,7 +7,6 @@ vi.mock("server-only", () => ({}));
 const { sessionKeyFor, sessionPublicFor } = await import("@/lib/budget/keys");
 const { secretMatches } = await import("@/lib/server/guard");
 const { openText, signOpen, newClaimKey } = await import("@/lib/gifts/claimKey");
-const { isAdult } = await import("@/lib/age");
 
 process.env.SESSION_SIGNER_KEY = `0x${"11".repeat(32)}`;
 
@@ -58,15 +57,3 @@ describe("shared secrets", () => {
   });
 });
 
-describe("age check", () => {
-  const now = new Date("2026-12-03T12:00:00Z");
-  it("turns 18 on the birthday, not the day before", () => {
-    expect(isAdult("2008-12-03", now)).toBe(true);
-    expect(isAdult("2008-12-04", now)).toBe(false);
-  });
-  it("rejects malformed and impossible dates", () => {
-    expect(isAdult("03/12/1990", now)).toBeNull();
-    expect(isAdult("1990-13-01", now)).toBeNull();
-    expect(isAdult("2030-01-01", now)).toBeNull();
-  });
-});

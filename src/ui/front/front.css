@@ -1,0 +1,171 @@
+/* Landing page: a dark studio with the gift, three scenes, then the light page, facts and footer. */
+.front { --pill-bg: var(--ground); --pill-fg: var(--ink); background: var(--stage); color: var(--on-dark); }
+.stage-placeholder { height: 100lvh; background: var(--stage); }
+.stage { position: relative; height: 100vh; height: 100lvh; overflow: hidden; background: var(--stage); color: var(--on-dark); }
+
+/* Layers, back to front. */
+.hero-ground { z-index: 0; }
+.hero-word { z-index: 1; }
+.scene { z-index: 3; }
+.gift { z-index: 7; }
+.hero-ui { z-index: 8; }
+.light { z-index: 5; }
+
+/* Dark studio, one soft key light from above. */
+.hero-ground {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(46% 62% at 50% -6%, rgb(255 236 236 / 0.15), rgb(255 236 236 / 0) 72%),
+    radial-gradient(70% 30% at 50% 84%, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0) 70%),
+    var(--stage);
+}
+/* MINNLY in outline only, fitted edge to edge. */
+.hero-word span { display: inline-block; }
+.hero-word {
+  position: absolute; left: 0; right: 0; top: 21vh; margin: 0; text-align: center;
+  font-family: var(--font-display); font-weight: 800;
+  line-height: 0.8; letter-spacing: -0.02em; text-transform: uppercase; white-space: nowrap;
+  color: transparent; -webkit-text-stroke: 1.5px rgb(241 241 241 / 0.8);
+}
+
+/* The gift: centred, its base on the studio floor. */
+.gift { position: absolute; left: 50%; top: 52%; width: min(84vh, 80vw); aspect-ratio: 1; translate: -50% -50%; pointer-events: none; will-change: transform; }
+.gift img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+.hero-ui { position: absolute; inset: 0; pointer-events: none; }
+.hero-ui > * { pointer-events: auto; }
+.hero-q {
+  position: absolute; left: var(--s8); bottom: var(--s8); max-width: 16ch; margin: 0;
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(1.75rem, 2.8vw, 2.75rem); line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance;
+}
+.spec { position: absolute; right: var(--s8); bottom: var(--s8); margin: 0; display: grid; gap: var(--s3); text-align: right; }
+.spec div { display: grid; gap: 2px; }
+.spec dt { font-size: var(--t-foot2); color: var(--on-dark-2); }
+.spec dd { margin: 0; font-size: var(--t-cap2); font-weight: 600; color: rgb(241 241 241 / 0.92); }
+/* One frosted dock, bottom centre. */
+.dock {
+  position: absolute; left: 50%; bottom: var(--s8); translate: -50% 0;
+  display: flex; align-items: center; gap: var(--s4); padding: 6px 6px 6px var(--s6); border-radius: var(--r-control);
+  background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 12px 40px -12px rgb(0 0 0 / 0.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7);
+}
+.dock > span { font-size: var(--t-cap2); color: rgb(241 241 241 / 0.78); white-space: nowrap; }
+@media (prefers-reduced-transparency: reduce) { .dock { background: #1c1c1c; backdrop-filter: none; } }
+
+/* Scenes: one big word, one line, one small piece of real Minnly. */
+.scene { position: absolute; left: var(--s8); top: 0; bottom: 0; width: min(34rem, 44vw); display: flex; flex-direction: column; padding: 7rem 0 var(--s8); }
+.scene-word { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(3rem, 7vw, 7rem); line-height: 0.88; letter-spacing: -0.035em; text-transform: uppercase; }
+.s-choice .scene-word { color: var(--red-on-dark); }
+.scene-line { margin: var(--s4) 0 0; max-width: 28ch; font-size: clamp(1.125rem, 1.6vw, 1.5rem); line-height: 1.35; font-weight: 600; }
+.scene-ui { margin: auto 0 0; padding: 0; max-width: 24rem; font-size: var(--t-body); }
+.scene-rows { margin: 0; }
+.scene > .scene-ui { margin-top: auto; }
+.scene-rows div, .choice-line { display: grid; grid-template-columns: 1fr auto; gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid rgb(241 241 241 / 0.24); }
+.scene-rows div:last-child, .choice-line:last-child { border-bottom: 1px solid rgb(241 241 241 / 0.24); }
+.scene-rows dt { color: rgb(241 241 241 / 0.72); }
+.scene-rows dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scene-sent dd { color: var(--red-on-dark); }
+.scene-ask { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-field); background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.14); font-size: var(--t-cap1); line-height: 1.4; }
+.choice-list { list-style: none; }
+.choice-line { grid-template-columns: auto 1fr; align-items: center; gap: var(--s3); font-weight: 600; }
+.choice-dot { width: 10px; height: 12px; background: var(--red); }
+
+/* The light page rises to the gift's middle, so the gift sits across the line. */
+.light { position: absolute; left: 0; right: 0; bottom: 0; top: 62%; background: var(--ground); color: var(--ink); --pill-bg: var(--night); --pill-fg: var(--ground); }
+.light-body { padding: calc(12vh + var(--s4)) var(--s8) var(--s8); display: grid; justify-items: center; gap: var(--s6); text-align: center; }
+.light-text { margin: 0; max-width: 40ch; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.3rem, 2vw, 1.85rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.light-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s4); }
+.light-still { position: relative; top: auto; min-height: 60vh; display: grid; align-content: center; }
+.light-still .light-body { padding-top: var(--s16); }
+
+/* Facts: a plain two-column table. */
+.facts { background: var(--ground); color: var(--ink); padding: var(--s16) var(--s8); display: grid; grid-template-columns: minmax(12rem, 1fr) 2fr; gap: var(--s8); }
+.facts h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 2.6vw, 2.4rem); letter-spacing: -0.02em; }
+.facts dl { margin: 0; }
+.facts div { display: grid; grid-template-columns: 1fr 2fr; gap: var(--s6); padding: var(--s4) 0; border-top: 1px solid var(--hair); }
+.facts div:last-child { border-bottom: 1px solid var(--hair); }
+.facts dt { color: var(--quiet); }
+.facts dd { margin: 0; font-weight: 600; }
+
+/* Top bar. */
+.site-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: var(--layer-nav);
+  display: flex; justify-content: space-between; align-items: center;
+  padding: var(--s4) max(var(--s8), env(safe-area-inset-right)) var(--s4) max(var(--s8), env(safe-area-inset-left)); pointer-events: none;
+  color: var(--on-dark); transition: color var(--motion-base) var(--ease), background-color var(--motion-base) ease;
+}
+.site-nav > * { pointer-events: auto; }
+.site-nav[data-tone="dark"] { color: var(--ink); --pill-bg: var(--night); --pill-fg: var(--ground); background: rgb(241 241 241 / 0.86); box-shadow: 0 1px 0 var(--hair); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
+@media (prefers-reduced-transparency: reduce) { .site-nav[data-tone="dark"] { background: var(--ground); backdrop-filter: none; } }
+.nav-brand { display: inline-flex; align-items: center; gap: var(--s3); min-height: var(--target); color: inherit; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; text-transform: uppercase; }
+.nav-brand svg { width: 2rem; height: 2rem; }
+.nav-end { display: inline-flex; align-items: center; gap: var(--s4); }
+.nav-link { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--s1); color: inherit; font-size: var(--t-cap2); text-decoration: underline; text-underline-offset: 3px; opacity: 0.85; }
+.nav-link:hover { opacity: 1; }
+
+/* Footer: closing line and button, links, then the wordmark edge to edge. */
+.site-footer { --pill-bg: var(--night); --pill-fg: var(--ground); position: relative; overflow: hidden; background: var(--ground); color: var(--ink); padding: 0 max(var(--s8), env(safe-area-inset-left)) max(var(--s6), env(safe-area-inset-bottom)); }
+.footer-close { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s6); padding: var(--s16) 0 var(--s12); }
+.footer-question { margin: 0; max-width: 14ch; font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 4.4vw, 4.25rem); line-height: 0.98; letter-spacing: -0.025em; }
+.footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s4); padding: var(--s4) 0; border-top: 1px solid var(--hair); }
+.footer-row p { margin: 0; max-width: 46ch; font-size: var(--t-foot); color: var(--quiet); }
+.footer-row nav { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.footer-row nav a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--t-foot); color: var(--ink-2); text-decoration: none; }
+.footer-row nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.footer-mark { position: relative; margin-top: var(--s8); line-height: 0.74; }
+.footer-word span { display: inline-block; padding-right: 0.06em; }
+.footer-word {
+  margin: 0; display: block; width: calc(100% - 5vw); font-family: var(--font-display); font-weight: 800;
+  letter-spacing: -0.045em; text-transform: uppercase; white-space: nowrap;
+  background: linear-gradient(to bottom, var(--night) 8%, #c9c9c9 96%); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.footer-knot { position: absolute; right: 0.4vw; bottom: 0.6vw; width: 3.4vw; height: 4.25vw; background: var(--red); }
+.footer-legal { margin: var(--s4) 0 0; font-size: var(--t-foot); color: var(--quiet); }
+
+/* Preloader: the bow settles, the knot drops in, grows past the edges and fades onto the page. */
+.preloader { position: fixed; inset: 0; z-index: calc(var(--layer-overlay) + 1); background: var(--stage); }
+.preloader svg { display: block; }
+.pl-bow { fill: var(--ground); }
+.pl-knot { fill: var(--red); }
+
+/* Tall screens: scenes up top, the gift below them. */
+@media (max-aspect-ratio: 9/10) {
+  .hero-word { top: 27vh; -webkit-text-stroke-width: 1px; }
+  .gift { top: 54%; width: min(110vw, 64vh); }
+  .hero-q { left: var(--s4); right: var(--s4); bottom: 6.5rem; max-width: none; font-size: clamp(1.75rem, 8vw, 2.4rem); }
+  .spec { display: none; }
+  .dock { left: var(--s4); right: var(--s4); translate: none; bottom: var(--s6); justify-content: space-between; padding-left: var(--s4); }
+  .dock > span { white-space: normal; line-height: 1.25; }
+  .site-nav { padding: var(--s3) var(--s4); padding-top: max(var(--s3), env(safe-area-inset-top)); }
+  .nav-link { display: none; }
+  .scene { left: var(--s4); right: var(--s4); width: auto; padding: 5.5rem 0 var(--s6); }
+  .scene-word { font-size: clamp(2.5rem, 13vw, 4rem); }
+  .scene-line { font-size: 1.05rem; }
+  .scene > .scene-ui { margin-top: var(--s6); max-width: none; }
+  .light { top: 64%; }
+  .light-body { padding-left: var(--s4); padding-right: var(--s4); padding-top: calc(8vh + var(--s4)); gap: var(--s4); }
+  .light-text { font-size: clamp(1.2rem, 5.4vw, 1.5rem); }
+  .facts { grid-template-columns: 1fr; padding: var(--s12) var(--s4); gap: var(--s6); }
+  .facts div { grid-template-columns: 1fr 1.4fr; gap: var(--s4); }
+  .site-footer { padding-left: var(--s4); padding-right: var(--s4); }
+  .footer-knot { width: 3.6vw; height: 4.5vw; }
+}
+
+/* Reduced motion: stills, no scrubbing. */
+.still { position: relative; min-height: 100vh; display: grid; align-content: end; overflow: hidden; background: var(--stage); color: var(--on-dark); padding: 6rem var(--s8) var(--s8); }
+.still img { position: absolute; right: 4vw; top: 50%; translate: 0 -50%; width: min(56vh, 48vw); height: auto; }
+.still > :not(img) { position: relative; z-index: 1; }
+.still-copy { display: grid; gap: var(--s4); justify-items: start; max-width: 34rem; }
+.still-copy p { margin: 0; }
+.still .hero-q { position: static; }
+.still .scene-ui { margin-top: var(--s4); width: 100%; }
+@media (max-aspect-ratio: 9/10) {
+  .still { padding: 5rem var(--s4) var(--s6); }
+  .still img { position: relative; right: auto; top: auto; translate: none; width: 70vw; justify-self: center; margin-bottom: var(--s6); }
+}
+
+/* Overscroll shows the stage above the hero and the ground below the footer. */
+html:has(.front) { background: linear-gradient(var(--stage) 50%, var(--ground) 50%); }
+html:has(.front) body { background: transparent; }

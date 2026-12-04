@@ -21,13 +21,13 @@ export async function signOut() {
   jar.delete(COOKIE);
 }
 
-export type Giver = { id: string; budget_wallet: string; display_name: string; age_ok: boolean };
+export type Giver = { id: string; budget_wallet: string; display_name: string };
 
 export async function currentGiver(): Promise<Giver | null> {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
   const rows = await db()<Giver[]>`
-    select g.id, g.budget_wallet, g.display_name, g.age_ok from sessions s join givers g on g.id = s.giver_id
+    select g.id, g.budget_wallet, g.display_name from sessions s join givers g on g.id = s.giver_id
     where s.token_hash = ${hash(t)} and s.expires_at > now()`;
   return rows[0] ?? null;
 }

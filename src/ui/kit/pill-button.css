@@ -31,20 +31,32 @@
   background: var(--pill-chip-bg); color: var(--pill-chip-fg);
   transition: right 650ms var(--pill-ease), transform 650ms var(--pill-ease), background-color 450ms ease, color 450ms ease;
 }
-.pill:hover:not(:disabled), .pill:focus-visible {
+/* Hover only where there is a real pointer: on touch screens a tap would leave the button stuck in its hover state. */
+.pill:focus-visible {
   padding: 4px 20px 4px 50px; background: var(--pill-accent); color: var(--pill-accent-fg);
   box-shadow: 0 0 24px -2px var(--pill-glow), 0 4px 12px -2px var(--pill-glow);
 }
-.pill:hover:not(:disabled) .pill-chip, .pill:focus-visible .pill-chip {
+.pill:focus-visible .pill-chip {
   right: calc(100% - 38px); transform: translateY(-50%) rotate(45deg);
   background: var(--pill-accent-fg); color: var(--pill-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover:not(:disabled) {
+    padding: 4px 20px 4px 50px; background: var(--pill-accent); color: var(--pill-accent-fg);
+    box-shadow: 0 0 24px -2px var(--pill-glow), 0 4px 12px -2px var(--pill-glow);
+  }
+  .pill:hover:not(:disabled) .pill-chip {
+    right: calc(100% - 38px); transform: translateY(-50%) rotate(45deg);
+    background: var(--pill-accent-fg); color: var(--pill-accent);
+  }
 }
 .pill:active:not(:disabled) { transform: scale(0.98); }
 .pill:disabled { opacity: 0.45; cursor: not-allowed; }
 .pill:focus-visible { outline: 3px solid var(--pill-accent); outline-offset: 3px; }
 
 /* Plain pill, no chip: even padding, only the fill changes on hover. */
-.pill-bare, .pill-bare:hover:not(:disabled), .pill-bare:focus-visible { padding: 4px 20px; }
+.pill-bare, .pill-bare:focus-visible { padding: 4px 20px; }
+@media (hover: hover) and (pointer: fine) { .pill-bare:hover:not(:disabled) { padding: 4px 20px; } }
 
 .pill-ghost { background: transparent; color: var(--pill-bg); border-color: var(--pill-line); }
 
