@@ -7,12 +7,11 @@ export default function Page() {
   return (
     <DocShell>
         <h1>Cookie policy</h1>
-        <p className="when">Last updated 3 December 2026. Operator: Namite Studio (remote).</p>
+        <p className="when">Last updated 5 December 2026. Operator: Namite Studio (remote).</p>
         <p>Minnly uses only cookies it needs to work. There are no analytics, advertising or tracking cookies.</p>
         <ul>
           <li><strong>minnly_session</strong>: keeps you signed in for up to 30 days.</li>
-          <li><strong>minnly_age</strong>: remembers for one hour that you passed the age check while you set up.</li>
-          <li><strong>minnly_b</strong>: a random browser token so a failed age check is remembered.</li>
+          <li><strong>minnly_setup</strong>: holds your setup together for up to an hour while you start a budget, then is deleted.</li>
         </ul>
         <p>Your browser also stores whether you dismissed the cookie notice.</p>
     </DocShell>

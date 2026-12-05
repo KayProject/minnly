@@ -16,7 +16,7 @@ export function CookieNotice() {
   if (hidden) return null;
   return (
     <div className="notice" role="region" aria-label="Cookie notice">
-      <p>Minnly uses only the cookies it needs to keep you signed in and to remember an age check. No tracking, no ads. <a href="/cookies">Cookie policy</a></p>
+      <p>Minnly uses only the cookies it needs to keep you signed in and to hold your setup together while you start a budget. No tracking, no ads. <a href="/cookies">Cookie policy</a></p>
       <PillButton
         chip={false}
         onClick={() => {

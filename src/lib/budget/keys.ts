@@ -53,3 +53,27 @@ export async function keyOnWallet(wallet: Address, keyAddress: Address) {
     return null;
   }
 }
+
+const getKeysAbi = [
+  {
+    name: "getKeys",
+    type: "function",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      { name: "keys", type: "tuple[]", components: getKeyAbi[0].outputs[0].components },
+      { name: "keyHashes", type: "bytes32[]" },
+    ],
+  },
+] as const;
+
+/** The passkeys a wallet trusts as its owner: unexpired WebAuthn P-256 admin keys, read from Celo. */
+export async function adminPasskeys(wallet: Address): Promise<Hex[]> {
+  try {
+    const [keys] = await publicClient().readContract({ address: wallet, abi: getKeysAbi, functionName: "getKeys" });
+    const now = Date.now() / 1000;
+    return keys.filter((k) => k.keyType === 1 && k.isSuperAdmin && (k.expiry === 0 || k.expiry > now)).map((k) => k.publicKey);
+  } catch {
+    return [];
+  }
+}

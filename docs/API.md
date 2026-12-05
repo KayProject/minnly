@@ -23,6 +23,8 @@ Every route answers JSON. Errors are `{ "error": "<code>" }` with an HTTP status
 | `POST /api/gifts/:id/send` | Sends now, through the same path as the daily run. |
 | `GET /api/gifts/:id/link` | The gift link, decrypted for its giver only. |
 | `POST /api/budget/revoked` `{ tx }` | Records a switch-off the giver signed with their passkey. |
+| `POST /api/auth/challenge` | A one-time sign-in challenge, good for five minutes. 30 per 10 min per caller. |
+| `POST /api/auth/passkey` `{ authenticatorData, clientDataJSON, signature, userHandle }` | Signs a giver in on any device. The passkey's user handle names its budget wallet; the signature must verify against an unexpired WebAuthn admin key that wallet holds on Celo, over an unused challenge, for this origin, with the person verified. Errors: `no_budget` (404), `not_your_passkey` (401), `challenge_expired`, `wrong_site`, `not_verified`, `not_a_minnly_passkey`. |
 | `POST /api/auth/signout` | Ends the session. |
 
 ## Recipient

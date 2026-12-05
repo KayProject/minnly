@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { SerializedSession } from "@altananetwork/sdk";
-import { PillButton, PillLink } from "@/ui/kit/PillButton";
+import Link from "next/link";
+import { PillButton } from "@/ui/kit/PillButton";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
 import { AppShell, StepNav } from "@/ui/app/AppShell";
 import { Details, Sheet } from "@/ui/app/Sheet";
 import { HoldToSpeak } from "@/ui/app/HoldToSpeak";
 import { Loading } from "@/ui/app/Loading";
-import { recoverBudgetWallet, revokeBudget } from "@/lib/budget/browser";
+import { recoverBudgetWallet, revokeBudget, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
 import { formatUsd } from "@/lib/gifts/split";
 import type { Parsed } from "@/lib/gifts/parse";
 
@@ -75,10 +76,33 @@ export function GiverHome() {
     });
   }, []);
 
+  async function signInHere() {
+    setBusy("signin");
+    setMsg(null);
+    try {
+      await signInWithPasskey();
+      setSignedOut(false);
+      await load();
+    } catch (e) {
+      setMsg(signInMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (signedOut)
     return (
-      <AppShell actions={<PillLink href="/start">Start a budget</PillLink>}>
-        <div className="ap-head"><h1 className="ap-title">Your gifts</h1><p className="ap-sub">Sign in on the phone you set your budget up on, or start a budget.</p></div>
+      <AppShell
+        actions={
+          <>
+            <PillButton disabled={busy === "signin"} onClick={signInHere}>{busy === "signin" ? "Waiting for your phone…" : "Sign in"}</PillButton>
+            <Link className="ap-link" href="/start">Start a budget</Link>
+          </>
+        }
+      >
+        <div className="ap-head"><h1 className="ap-title">Your gifts</h1><p className="ap-sub">Sign in with the fingerprint or face you used to set up. On a computer, your phone can confirm it.</p></div>
+        {msg && <p className="ap-error" role="alert">{msg}</p>}
+        <Loading show={busy === "signin"} label="Waiting for your phone" />
       </AppShell>
     );
   if (!home) return <AppShell gift="none"><Loading show label="Getting your gifts" /></AppShell>;

@@ -7,7 +7,7 @@ import { AppShell, StepNav } from "@/ui/app/AppShell";
 import { Details } from "@/ui/app/Sheet";
 import { Loading } from "@/ui/app/Loading";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
-import { createBudgetWallet, grantBudget, recoverBudgetWallet } from "@/lib/budget/browser";
+import { createBudgetWallet, grantBudget, recoverBudgetWallet, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
 import { publicClient } from "@/lib/chain/public";
 import { USDT } from "@/lib/chain/constants";
 import { parseUsd } from "@/lib/gifts/split";
@@ -77,6 +77,23 @@ export function StartFlow() {
     }
   }
 
+  /** Someone who set up before signs in; a passkey whose setup never finished picks up at Add money. */
+  async function signInAgain() {
+    setBusy(true);
+    setError(null);
+    try {
+      await signInWithPasskey();
+      router.push("/app");
+    } catch (e) {
+      if ((e as Error)?.message === "no_budget") {
+        setBusy(false);
+        return openWallet(true);
+      }
+      setError(signInMessage(e));
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     if (!wallet) return;
     await navigator.clipboard.writeText(wallet.address);
@@ -123,7 +140,7 @@ export function StartFlow() {
     step === "begin" ? (
       <>
         <PillButton disabled={busy || ready === null} onClick={() => openWallet(false)}>{busy ? "Waiting for your phone…" : "Continue"}</PillButton>
-        <button type="button" className="ap-link" disabled={busy} onClick={() => openWallet(true)}>I&apos;ve set up before</button>
+        <button type="button" className="ap-link" disabled={busy} onClick={signInAgain}>I&apos;ve set up before</button>
       </>
     ) : step === "fund" ? (
       <>

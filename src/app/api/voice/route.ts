@@ -3,7 +3,6 @@ import { json, route } from "@/lib/server/http";
 import { limit } from "@/lib/server/guard";
 import { parseRequest } from "@/lib/gifts/parse";
 
-export const runtime = "nodejs";
 const MAX_BYTES = 4 * 1024 * 1024;
 
 // A short recording in, the words heard and the gift read from them out. The recording is not stored.

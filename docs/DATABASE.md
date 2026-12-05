@@ -10,8 +10,6 @@ Postgres. Amounts are integers in token base units (USDT has 6 decimals) and are
 | id | uuid pk | |
 | budget_wallet | text unique | Altana wallet address |
 | display_name | text | Shown on gift pages |
-| passkey_id | text | Credential id for sign-in |
-| age_ok | boolean | Result of the age check only; no birth date is stored |
 | created_at | timestamptz | |
 
 ### budgets
@@ -66,6 +64,9 @@ The sender takes `SELECT … FOR UPDATE SKIP LOCKED` on due gifts and moves each
 
 ### setups
 `id uuid pk, created_at, used_at`. One per budget setup. The session key for a setup is derived on the server from `SESSION_SIGNER_KEY` and the id, so it is never stored. A setup is used once and expires after an hour.
+
+### signin_challenges
+One-time sign-in challenges: `challenge_hash` (sha256, pk), `expires_at` (five minutes). A row is deleted when answered, so each challenge signs in once. Sign-in stores nothing about the passkey: its public key is read from the budget wallet on Celo each time.
 
 ### rate_limits
 `bucket text, window_start timestamptz, hits int`, primary key `(bucket, window_start)`. Buckets hold a hashed IP or a giver id, never a raw IP.

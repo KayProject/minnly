@@ -63,3 +63,45 @@ export async function revokeBudget(wallet: Wallet, stored: SerializedSession) {
   const r = await client.revokeSession({ wallet, signer: wallet.signer, session } as Parameters<typeof client.revokeSession>[0]);
   return JSON.stringify(r).match(/0x[0-9a-fA-F]{64}/)?.[0] ?? null;
 }
+
+const b64url = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/**
+ * Signs in with the passkey made at setup, on this device or any other the passkey reaches.
+ * One prompt. Throws with the server's error code when the check fails.
+ */
+export async function signInWithPasskey() {
+  const c = await fetch("/api/auth/challenge", { method: "POST" });
+  const { challenge, error } = await c.json();
+  if (!c.ok) throw new Error(error);
+  if (PREVIEW) return void (await fetch("/api/auth/passkey", { method: "POST", body: "{}" }));
+  const cred = (await navigator.credentials.get({
+    publicKey: { challenge: fromB64url(challenge), allowCredentials: [], userVerification: "required", timeout: 120_000 },
+  })) as PublicKeyCredential | null;
+  if (!cred) throw new Error("cancelled");
+  const r = cred.response as AuthenticatorAssertionResponse;
+  if (!r.userHandle) throw new Error("not_a_minnly_passkey");
+  const res = await fetch("/api/auth/passkey", {
+    method: "POST",
+    body: JSON.stringify({ authenticatorData: b64url(r.authenticatorData), clientDataJSON: b64url(r.clientDataJSON), signature: b64url(r.signature), userHandle: b64url(r.userHandle) }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error);
+}
+
+const SIGNIN_ERRORS: Record<string, string> = {
+  no_budget: "This passkey has no Minnly budget yet. Start a budget to set one up.",
+  not_your_passkey: "This passkey doesn't open a Minnly budget. Try another one.",
+  not_a_minnly_passkey: "That passkey isn't from Minnly. Pick the one named Minnly gifting budget.",
+  challenge_expired: "That took too long. Press Sign in again.",
+  not_verified: "Your phone didn't confirm it was you. Try again.",
+  wrong_site: "Your phone didn't confirm it was you. Try again.",
+  too_many_requests: "Too many tries in a short time. Wait a few minutes.",
+};
+
+/** Sign-in failures in words a person can act on. */
+export function signInMessage(e: unknown) {
+  const err = e as Error & { name?: string };
+  if (err?.name === "NotAllowedError" || /not allowed|cancel/i.test(err?.message ?? "")) return "Cancelled. Press Sign in again when you're ready.";
+  return SIGNIN_ERRORS[err?.message] ?? "Something went wrong on our side. Try again in a minute.";
+}

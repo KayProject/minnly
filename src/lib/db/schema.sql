@@ -5,7 +5,6 @@ create table if not exists givers (
   id uuid primary key default gen_random_uuid(),
   budget_wallet text unique not null,
   display_name text not null,
-  passkey_id text,
   created_at timestamptz not null default now()
 );
 
@@ -142,3 +141,11 @@ alter table budgets add column if not exists key_id uuid references setups(id);
 alter table people add column if not exists from_name text check (char_length(from_name) <= 40);
 alter table gifts add column if not exists from_name text check (char_length(from_name) <= 40);
 alter table givers alter column display_name set default '';
+alter table givers drop column if exists passkey_id;
+alter table givers drop column if exists age_ok;
+
+-- One-time sign-in challenges; deleted when answered.
+create table if not exists signin_challenges (
+  challenge_hash text primary key,
+  expires_at timestamptz not null
+);

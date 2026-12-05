@@ -21,6 +21,7 @@ const state = {
   ] as Gift[],
   spent: 30_000_000,
   revoked: null as string | null,
+  signedOut: false,
 };
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -41,6 +42,7 @@ async function answer(path: string, method: string, body: string | null): Promis
   if (path === "/api/budget/key") return ok({ address: CONTRACT, publicKey: "0x04", giftsContract: CONTRACT });
   if (path === "/api/budget" && method === "POST") return (state.revoked = null), ok({ ok: true });
   if (path === "/api/budget/revoked") return (state.revoked = iso(0)), ok({ ok: true });
+  if (path === "/api/me" && state.signedOut) return ok({ error: "signed_out" }, 401);
   if (path === "/api/me")
     return ok({
       giver: { name: "", wallet: "0x" + "22".repeat(20), balanceUnits: "140000000" },
@@ -57,6 +59,8 @@ async function answer(path: string, method: string, body: string | null): Promis
     return ok({ heard, parsed: parse(heard) });
   }
   if (path === "/api/auth/signout") return ok({ ok: true });
+  if (path === "/api/auth/challenge") return ok({ challenge: "preview" });
+  if (path === "/api/auth/passkey") return await wait(600), (state.signedOut = false), ok({ ok: true });
   if (path === "/api/people" && method === "POST") {
     const p = { id: "p" + (state.people.length + 1), name: String(data.name), from_name: data.fromName ? String(data.fromName) : null };
     state.people.push(p);
@@ -97,6 +101,7 @@ export function installPreview() {
   const w = window as Window & { __minnlyPreview?: boolean };
   if (w.__minnlyPreview) return;
   w.__minnlyPreview = true;
+  state.signedOut = new URLSearchParams(location.search).has("signedout");
   const real = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
