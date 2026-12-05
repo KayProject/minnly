@@ -149,3 +149,16 @@ create table if not exists signin_challenges (
   challenge_hash text primary key,
   expires_at timestamptz not null
 );
+
+-- Altana's key registration fee, paid in CELO. Minnly sends the CELO to a new budget wallet before
+-- its first grant, once per wallet, and the giver pays it back in USDT before the budget is saved.
+create table if not exists setup_fees (
+  wallet text primary key,
+  setup_id uuid not null references setups(id),
+  fee_units numeric not null,
+  front_wei numeric not null,
+  front_tx text,
+  paid_tx text unique,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);

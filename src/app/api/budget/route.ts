@@ -3,6 +3,6 @@ import { registerBudget } from "@/lib/server/budget";
 import { body, json, route } from "@/lib/server/http";
 
 export const POST = route(async (req: Request) => {
-  const b = await body<{ session: SerializedSession; grantTx: string | null }>(req);
+  const b = await body<{ session: SerializedSession; grantTx: string | null; feeTx?: string | null }>(req);
   return json(await registerBudget(b));
 });

@@ -7,6 +7,7 @@ import { USDT } from "../chain/constants";
 import { db } from "../db/client";
 import { HttpError, signIn } from "./auth";
 import { event, giftsContract } from "./gifts";
+import { settleSetupFee } from "./setupFee";
 
 const SETUP_COOKIE = "minnly_setup";
 
@@ -24,7 +25,7 @@ export async function issueSetupKey() {
  * so the post cannot name someone else's wallet. The session may do nothing beyond USDT approvals
  * and gift creation.
  */
-export async function registerBudget(input: { session: SerializedSession; grantTx: string | null }) {
+export async function registerBudget(input: { session: SerializedSession; grantTx: string | null; feeTx?: string | null }) {
   const jar = await cookies();
   const setupId = jar.get(SETUP_COOKIE)?.value;
   if (!setupId || !/^[0-9a-f-]{36}$/.test(setupId)) throw new HttpError(400, "no_setup");
@@ -49,6 +50,7 @@ export async function registerBudget(input: { session: SerializedSession; grantT
     onchain = await keyOnWallet(s.walletAddress, key.address);
   }
   if (!onchain || onchain.isSuperAdmin || onchain.expiry <= Date.now() / 1000) throw new HttpError(400, "grant_not_onchain");
+  await settleSetupFee(s.walletAddress, input.feeTx);
 
   const sql = db();
   const giverId = await sql.begin(async (tx) => {

@@ -1,25 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { erc20Abi, formatUnits, type Address } from "viem";
+import { erc20Abi, formatUnits, type Address, type Hex } from "viem";
 import { PillButton } from "@/ui/kit/PillButton";
 import { AppShell, StepNav } from "@/ui/app/AppShell";
 import { Details } from "@/ui/app/Sheet";
 import { Loading } from "@/ui/app/Loading";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
-import { createBudgetWallet, grantBudget, recoverBudgetWallet, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
+import { createBudgetWallet, grantBudget, paySetupFee, recoverBudgetWallet, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
+import { SETUP_FEE_UNITS } from "@/lib/budget/fee";
 import { publicClient } from "@/lib/chain/public";
 import { USDT } from "@/lib/chain/constants";
 import { parseUsd } from "@/lib/gifts/split";
 
 type Step = "begin" | "fund" | "rules" | "granting";
+type Granted = { session: unknown; tx: Hex | null; fee: { feeUnits: string; agent: Address }; feeTx?: Hex | null };
 type Wallet = Awaited<ReturnType<typeof createBudgetWallet>>;
 
 const MONTHS = [3, 6, 12].map((m) => ({ value: String(m), label: `${m} months`, hint: m === 12 ? "Covers every birthday" : undefined }));
 const STEP_NO: Record<Step, number> = { begin: 1, fund: 2, rules: 3, granting: 3 };
 const HEAD: Record<Step, [string, string]> = {
   begin: ["Start a budget", "Set money aside for gifts. Minnly sends each one on its day, and each person chooses what theirs becomes."],
-  fund: ["Add money", "Send dollars from MiniPay or Valora. $1 is enough to start."],
+  fund: ["Add money", "Send dollars from MiniPay or Valora. $2 is enough to start: $1 to give and the one-time $1 setup fee."],
   rules: ["Monthly limit", "The most Minnly can give in gifts each month."],
   granting: ["Monthly limit", "The most Minnly can give in gifts each month."],
 };
@@ -30,6 +32,11 @@ const ERRORS: Record<string, string> = {
   wrong_session_key: "Something didn't match. Reload the page and start again.",
   too_many_requests: "Too many tries in a short time. Wait a few minutes.",
   contract_not_deployed: "Minnly isn't taking new budgets yet.",
+  fund_first: "Add at least $2 first: $1 to give and the $1 setup fee.",
+  not_a_new_wallet: "This Minnly address has been used before. Reload the page and start again.",
+  setup_fee_unpaid: "Your budget is set but the $1 setup fee hasn't gone through. Press Pay $1 setup fee to finish.",
+  fee_front_failed: "We couldn't start your setup just now. Nothing was taken. Try again in a minute.",
+  no_celo_price: "We couldn't start your setup just now. Nothing was taken. Try again in a minute.",
 };
 
 /** Passkey and network errors in words a person can act on. */
@@ -50,6 +57,7 @@ export function StartFlow() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [granted, setGranted] = useState<Granted | null>(null);
 
   useEffect(() => {
     fetch("/api/contract").then((r) => r.json()).then((c) => setReady(Boolean(c.ready))).catch(() => setReady(false));
@@ -103,18 +111,34 @@ export function StartFlow() {
 
   const capOk = /^\d+(\.\d{1,2})?$/.test(cap) && Number(cap) >= 1 && Number(cap) <= 10000;
 
+  /** Minnly pays Altana's key registration in CELO; the giver pays it back right after the grant. */
   async function grant() {
     if (!wallet || !capOk) return;
     setBusy(true);
     setError(null);
     setStep("granting");
     try {
-      const k = await fetch("/api/budget/key", { method: "POST" });
-      const agent = await k.json();
-      if (!k.ok) throw new Error(agent.error);
-      const expiry = Math.floor(Date.now() / 1000) + Number(months) * 30 * 86400;
-      const g = await grantBudget(wallet, agent, parseUsd(cap), expiry);
-      const r = await fetch("/api/budget", { method: "POST", body: JSON.stringify({ session: g.session, grantTx: g.tx }) });
+      let g = granted;
+      if (!g) {
+        const k = await fetch("/api/budget/key", { method: "POST" });
+        const agent = await k.json();
+        if (!k.ok) throw new Error(agent.error);
+        const f = await fetch("/api/budget/setup-fee", { method: "POST", body: JSON.stringify({ wallet: wallet.address }) });
+        const fee = await f.json();
+        if (!f.ok) throw new Error(fee.error);
+        const expiry = Math.floor(Date.now() / 1000) + Number(months) * 30 * 86400;
+        const r = await grantBudget(wallet, agent, parseUsd(cap), expiry);
+        g = { session: r.session, tx: r.tx, fee };
+        setGranted(g);
+      }
+      if (g.feeTx === undefined) {
+        const feeTx = g.fee.feeUnits === "0" ? null : await paySetupFee(wallet, g.fee.agent, BigInt(g.fee.feeUnits)).catch((e) => {
+          throw (e as Error)?.name === "NotAllowedError" ? e : new Error("setup_fee_unpaid");
+        });
+        g = { ...g, feeTx };
+        setGranted(g);
+      }
+      const r = await fetch("/api/budget", { method: "POST", body: JSON.stringify({ session: g.session, grantTx: g.tx, feeTx: g.feeTx }) });
       if (!r.ok) throw new Error((await r.json()).error);
       router.push("/app");
     } catch (e) {
@@ -135,7 +159,7 @@ export function StartFlow() {
   const [title, sub] = HEAD[step];
   const n = STEP_NO[step];
   const dollars = balance === null ? null : Number(formatUnits(balance, 6));
-  const funded = balance !== null && balance >= 1_000_000n;
+  const funded = balance !== null && balance >= 1_000_000n + SETUP_FEE_UNITS;
   const actions =
     step === "begin" ? (
       <>
@@ -144,18 +168,18 @@ export function StartFlow() {
       </>
     ) : step === "fund" ? (
       <>
-        <PillButton disabled={!funded} onClick={() => setStep("rules")}>{funded ? "Continue" : "Waiting for your first $1"}</PillButton>
+        <PillButton disabled={!funded} onClick={() => setStep("rules")}>{funded ? "Continue" : "Waiting for your first $2"}</PillButton>
         <button type="button" className="ap-link" onClick={copy}>{copied ? "Copied" : "Copy your Minnly address"}</button>
       </>
     ) : (
-      <PillButton type="submit" form="limit" disabled={busy || !capOk}>{step === "granting" ? "Confirm on your phone…" : "Set my budget"}</PillButton>
+      <PillButton type="submit" form="limit" disabled={busy || !capOk}>{step === "granting" ? "Confirm on your phone…" : granted && granted.feeTx === undefined && granted.fee.feeUnits !== "0" ? "Pay $1 setup fee" : "Set my budget"}</PillButton>
     );
   return (
     <AppShell
       step={step === "granting" ? "rules" : step}
       gift={step === "begin" ? "closed" : "none"}
       menu={[{ label: "Your gifts", href: "/app" }]}
-      nav={<StepNav label="Setup" n={n} total={3} disabled={busy} onBack={step === "rules" ? () => setStep("fund") : undefined} />}
+      nav={<StepNav label="Setup" n={n} total={3} disabled={busy} onBack={step === "rules" && !granted ? () => setStep("fund") : undefined} />}
       actions={actions}
     >
       <div className="ap-head">
@@ -192,7 +216,9 @@ export function StartFlow() {
             <span className="ap-label">Keep it going for</span>
             <SelectMenu label="Keep it going for" value={months} options={MONTHS} onChange={setMonths} />
           </div>
+          <p className="ap-note">A one-time $1 setup fee comes out of your balance when you set your budget. Your phone asks you to confirm it.</p>
           <Details>
+            <p>The setup fee pays Altana, the network that keeps the key below on record. It is charged once, when the budget is first set up.</p>
             <p>Your phone gives Minnly a key that only works with the Minnly gift contract, only up to this limit and only until this date. The Celo network checks every gift against it. You can switch it off at any time.</p>
           </Details>
         </form>

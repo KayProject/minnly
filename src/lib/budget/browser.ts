@@ -1,7 +1,7 @@
 "use client";
 import { createClient, CELO, deserializeSession, serializeSession, type SerializedSession, type Signer } from "@altananetwork/sdk";
 import { ATTRIBUTION_TAG, USDT } from "../chain/constants";
-import type { Address, Hex } from "viem";
+import { encodeFunctionData, erc20Abi, type Address, type Hex } from "viem";
 import { publicKeyToAddress } from "viem/accounts";
 import { PREVIEW, previewWallet } from "../preview";
 
@@ -53,6 +53,22 @@ export async function grantBudget(wallet: Wallet, agent: { address: Address; pub
     feeToken: USDT,
   } as Parameters<typeof client.grantSession>[0]);
   return { session: serializeSession(session), tx: (session as { transactionHash?: Hex }).transactionHash ?? null };
+}
+
+/**
+ * Pays Minnly back the one-time setup fee: Altana's key registration, which Minnly paid in CELO.
+ * One USDT transfer, signed with the giver's passkey.
+ */
+export async function paySetupFee(wallet: Wallet, to: Address, units: bigint) {
+  if (PREVIEW) return null;
+  const r = await altanaBrowser().execute({
+    wallet,
+    signer: wallet.signer,
+    calls: [{ to: USDT, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, units] }) }],
+    feeToken: USDT,
+  });
+  if (r.status !== "CONFIRMED" || !r.transactionHash) throw new Error("setup_fee_unpaid");
+  return r.transactionHash as Hex;
 }
 
 /** Switches the agent off: one transaction, signed with the giver's passkey. */

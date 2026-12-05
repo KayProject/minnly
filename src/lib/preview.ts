@@ -40,6 +40,7 @@ async function answer(path: string, method: string, body: string | null): Promis
   const data = body ? JSON.parse(body) : {};
   if (path === "/api/contract") return ok({ ready: true, giftsContract: CONTRACT, chainId: 42220 });
   if (path === "/api/budget/key") return ok({ address: CONTRACT, publicKey: "0x04", giftsContract: CONTRACT });
+  if (path === "/api/budget/setup-fee") return await wait(900), ok({ feeUnits: "1000000", agent: CONTRACT, frontTx: null });
   if (path === "/api/budget" && method === "POST") return (state.revoked = null), ok({ ok: true });
   if (path === "/api/budget/revoked") return (state.revoked = iso(0)), ok({ ok: true });
   if (path === "/api/me" && state.signedOut) return ok({ error: "signed_out" }, 401);
