@@ -90,7 +90,8 @@ Under `prefers-reduced-motion: reduce`, movement is replaced by a fade of 150ms 
 
 - Buttons: the shared pill button, themed with its `--pill-*` variables. No other button style.
 - Dropdowns: the shared select menu. Never a native `<select>` for a visible choice.
-- Icons only where unavoidable: Phosphor, fill weight for pictures, bold for arrows and carets. Never Lucide.
+- Icons only where unavoidable: Remix Icon, fill style for pictures, line style for arrows, carets and ticks. Never Lucide.
+- The name is drawn, not typed: `Wordmark` (heavy blocks, sliver counters), set beside the mark at about cap height. The mark's bow carries a 34-unit stroke and a red knot of 140 by 168 with a 22-unit gap around it.
 - Liquid Glass only on the floating functional layer (the top bar over the gift page), with a solid fallback and solid surfaces under reduced transparency.
 
 ## Voice

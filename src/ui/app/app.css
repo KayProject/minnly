@@ -35,22 +35,25 @@ body:has(.ap) { background: var(--frame); }
 .ap-sheet { width: min(440px, calc(100vw - 24px)); max-height: 85dvh; padding: 0; border: 0; border-radius: var(--r-card); background: var(--paper); color: var(--ink); font-family: var(--font-ui); }
 .ap-sheet::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .ap-sheet[open] { animation: sheet-up var(--motion-slow) var(--ease); }
-.ap-sheet-in { display: grid; gap: var(--s4); padding: var(--s3) var(--s6) var(--s6); }
+.ap-sheet-in { position: relative; display: grid; gap: var(--s4); padding: var(--s3) var(--s6) var(--s6); }
+/* Close: a round X in the top right corner of every sheet. */
+.ap-sheet-x { position: absolute; top: var(--s3); right: var(--s3); z-index: 1; display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: 50%; background: var(--wash); color: var(--ink); cursor: pointer; }
+.ap-sheet-x:hover { background: var(--line); }
+.ap-sheet-title { padding: 0 var(--s12); }
 .ap-sheet-grip { justify-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line); }
 .ap-sheet-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--t-title3); line-height: 1.2; text-align: center; }
 .ap-sheet-body { display: grid; gap: var(--s3); font-size: var(--t-cap2); line-height: 1.55; color: var(--ink-2); }
 .ap-sheet-body p { margin: 0; }
-.ap-sheet-done { min-height: 48px; border: 0; border-radius: var(--r-control); background: var(--wash); color: var(--ink); font: inherit; font-size: var(--t-cap2); font-weight: 600; cursor: pointer; }
-.ap-sheet-done:hover { background: var(--line); }
 .ap-sheet :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @keyframes sheet-up { from { opacity: 0; transform: translateY(24px); } }
 @media (max-width: 600px) {
   .ap-sheet { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--r-card) var(--r-card) 0 0; }
   .ap-sheet-in { padding-bottom: calc(var(--s6) + env(safe-area-inset-bottom)); }
 }
-.ap-menu-list { display: grid; }
-.ap-menu-list a { display: flex; align-items: center; min-height: 56px; padding: 0 var(--s1); border-top: 1px solid var(--line); color: var(--ink); font-size: var(--t-body); text-decoration: none; }
-.ap-menu-list a:hover { color: var(--red-text); }
+.ap-menu-list { display: grid; gap: var(--s2); justify-items: center; padding-top: var(--s6); }
+.ap-menu-list .pill { width: calc(100% - 2 * var(--s4)); height: 52px; justify-content: center; padding: 4px 56px; font-size: var(--t-body); }
+.ap-menu-list .pill-chip { width: 40px; height: 40px; }
+.ap-sheet .ap-menu-list .pill.pill-soft { background: var(--wash); color: var(--ink); }
 
 /* "Show details" and other quiet links that open a sheet. */
 .ap-more { align-self: center; justify-self: center; display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--s3); border: 0; background: none; color: var(--quiet); font: inherit; font-size: var(--t-foot); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -193,9 +196,6 @@ textarea.ap-input.hm-msg { min-height: 80px; }
 /* Hints that change while typing keep two lines' room, so nothing under them moves. */
 .ap-hint.is-two { min-height: calc(2 * 1.5em); }
 .ap-amount-cur { font-family: var(--font-display); font-weight: 800; font-size: 2.25rem; color: var(--quiet); }
-.ap-menu-list button { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 0 var(--s1); border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: var(--t-body); text-align: left; cursor: pointer; }
-.ap-menu-list button:hover { color: var(--red-text); }
-.ap-menu-list > :last-child { border-bottom: 1px solid var(--line); }
 .hm-pair.is-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .hm-dock { display: flex; align-items: center; gap: var(--s3); width: 100%; }
 .hm-dock .pill { flex: 1; }
@@ -250,3 +250,154 @@ textarea.ap-input.hm-msg { min-height: 80px; }
 
 /* Wide buttons: the label stays centred; only the chip glides across on hover. */
 .ap-dock .pill, .ap-sheet-body .pill, .ap-dock .pill:hover:not(:disabled), .ap-dock .pill:focus-visible { padding: 4px 50px; }
+
+/* App buttons: a little taller and inset from the panel edges, so wide pills don't read as flat bars. */
+.ap .pill, .ap-sheet .pill { height: 52px; font-size: var(--t-body); }
+.ap .pill-chip, .ap-sheet .pill-chip { width: 40px; height: 40px; }
+.ap .pill:focus-visible .pill-chip { right: calc(100% - 46px); }
+@media (hover: hover) and (pointer: fine) { .ap .pill:hover:not(:disabled) .pill-chip, .ap-sheet .pill:hover:not(:disabled) .pill-chip { right: calc(100% - 46px); } }
+.ap-dock .pill, .ap-sheet-body .pill, .ap-actions .pill { width: calc(100% - 2 * var(--s4)); }
+.ap-dock .pill, .ap-sheet-body .pill, .ap-dock .pill:hover:not(:disabled), .ap-dock .pill:focus-visible { padding: 4px 56px; }
+
+/* Second button under the main one: same pill, neutral fill, no chip. */
+.ap-dock { gap: var(--s2); }
+.ap .pill.pill-soft, .ap-sheet .pill.pill-soft { background: var(--wash); color: var(--ink); border-color: transparent; box-shadow: none; }
+.ap .pill.pill-soft:focus-visible { background: var(--wash); color: var(--ink); box-shadow: none; outline-color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .ap .pill.pill-soft:hover:not(:disabled), .ap-sheet .pill.pill-soft:hover:not(:disabled) { background: var(--line); color: var(--ink); box-shadow: none; }
+}
+
+/* Charging: a short wait fills the button like a battery instead of covering the screen. */
+.ap .pill.is-charging, .ap .pill.is-charging:disabled { opacity: 1; cursor: progress; background: var(--night); color: var(--white); }
+.ap .pill.is-charging::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; transform-origin: left center;
+  background: repeating-linear-gradient(135deg, var(--red) 0 12px, var(--red-4) 12px 24px); background-size: 34px 100%;
+  animation: pill-charge 9s cubic-bezier(0.1, 0.7, 0.3, 1) forwards, pill-stripes 0.8s linear infinite;
+}
+.ap .pill.is-charging .pill-chip { opacity: 0; }
+@keyframes pill-charge { from { transform: scaleX(0.04); } to { transform: scaleX(0.92); } }
+@keyframes pill-stripes { to { background-position: 34px 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ap .pill.is-charging::before { animation: none; transform: scaleX(0.5); }
+}
+
+/* A button that can't be pressed yet reads as calm grey, not a faded red. */
+.ap .pill:disabled:not(.is-charging) { opacity: 1; background: var(--line); color: var(--quiet); }
+.ap .pill:disabled:not(.is-charging) .pill-chip { background: var(--paper); color: var(--quiet); }
+
+/* Hold to confirm: the same pill; holding fills it from the left like the charging button, letting go drains it. */
+.pill, .hs { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pill-hold { touch-action: none; }
+.pill-hold-fill {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; transform-origin: left center; transform: scaleX(var(--hold, 0));
+  background: repeating-linear-gradient(135deg, var(--red) 0 12px, var(--red-4) 12px 24px); background-size: 34px 100%;
+  transition: transform 320ms var(--ease);
+}
+.pill-hold.is-holding .pill-hold-fill { transition: none; animation: pill-stripes 0.8s linear infinite; }
+.pill-hold.is-holding, .pill-hold.is-full { color: var(--white); }
+.pill-hold.pill-soft.is-holding, .pill-hold.pill-soft.is-full { color: var(--white); }
+.pill-hold.is-full .pill-hold-fill { background: var(--red); }
+.pill-hold .pill-chip { z-index: 1; }
+.pill-hold.is-full .pill-chip { background: var(--white); color: var(--red); }
+.pill-hold.is-charging .pill-hold-fill { display: none; }
+@media (prefers-reduced-motion: reduce) { .pill-hold-fill { transition: none; } .pill-hold.is-holding .pill-hold-fill { animation: none; } }
+@media (hover: hover) and (pointer: fine) {
+  .ap .pill-hold:hover:not(:disabled):not(.pill-soft), .ap-sheet .pill-hold:hover:not(:disabled):not(.pill-soft), .ap-alert .pill-hold:hover:not(:disabled):not(.pill-soft) { background: var(--pill-bg); color: var(--pill-fg); }
+}
+
+/* Layers, on every screen: coloured card on top, light panel below, the dark frame showing between them. */
+.ap-panel.is-layered { padding: 0; overflow: hidden; background: var(--night); }
+.ap-hero { flex: none; position: relative; z-index: 1; display: grid; gap: var(--s2); padding: var(--s4) var(--s6) var(--s6); border-radius: 0 0 var(--r-card) var(--r-card); background: var(--paper); }
+.ap-hero .ap-menu { width: var(--target); height: var(--target); margin: 0; border-radius: 50%; background: var(--wash); }
+.ap-hero .ap-menu:hover { background: var(--line); }
+.ap-hero .ap-back:hover { background: var(--wash); }
+.ap-hero .st-progress span { background: var(--line); }
+.ap-hero .st-progress .is-on { background: var(--ink); }
+.ap-hero-head { padding: var(--s2) 0 0; }
+.ap-hero-head .ap-sub { color: var(--ink-2); }
+.ap-hero-head .ap-eyebrow { color: var(--quiet); }
+.ap-hero .ap-figure span { color: var(--ink-2); }
+
+/* The dark band under the top card (home): our own pill, turned light so it reads on the dark. */
+.ap-band { flex: none; display: flex; align-items: center; gap: var(--s3); padding: var(--s8) var(--s4) var(--s4); --pill-bg: var(--ground); --pill-fg: var(--ink); }
+.ap-band .pill { flex: 1; width: auto; padding: 4px 56px; }
+.ap-band .hs.is-round { background: rgb(255 255 255 / 0.1); box-shadow: none; }
+
+/* The light panel: scrolls on its own, buttons pinned at its foot. */
+.ap-lower { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: var(--s2); border-radius: var(--r-card) var(--r-card) 0 0; background: var(--wash); overflow: hidden; }
+.ap-lower.is-banded { margin-top: 0; }
+.ap-drawer { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: var(--s2) var(--s4) var(--s4); }
+.ap-drawer-grip { flex: none; align-self: center; width: 36px; height: 4px; margin-bottom: var(--s4); border-radius: 2px; background: #d3d0cb; }
+.ap-drawer-in { width: 100%; max-width: 440px; margin: auto; display: flex; flex-direction: column; gap: var(--s4); }
+.ap-drawer .ap-flow-in { gap: var(--s4); }
+.ap-lower.is-banded .ap-drawer .ap-flow-in { gap: var(--s6); }
+.ap-lower .ap-dock { padding: var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); max-width: none; background: var(--wash); }
+.ap-lower .ap-dock > * { max-width: 440px; }
+/* Fields and choices sit on white inside the panel. */
+.ap-lower .ap-input, .ap-lower .ap-choice, .ap-lower .ap-amount { background: var(--white); }
+.ap-lower .ap-rows { padding: 0 var(--s3); border-radius: 20px; background: var(--paper); }
+.ap-lower .ap-rows > .ap-row:first-child { border-top: 0; }
+.ap-lower .ap-rows > :last-child { border-bottom: 0; }
+.ap-lower .ap-note { background: var(--paper); }
+.ap-lower .ap-gift-top { height: 168px; }
+
+@media (min-width: 601px) {
+  .ap-hero { padding: var(--s4) var(--s8) var(--s8); }
+  .ap-band { padding-inline: var(--s8); }
+  .ap-drawer { padding-inline: var(--s8); }
+}
+@media (max-width: 600px) {
+  .ap-panel.is-layered { padding: 0; }
+  .ap-hero { padding-top: max(var(--s2), env(safe-area-inset-top)); padding-inline: var(--s4); }
+  .ap-hero-head .ap-title { font-size: 1.75rem; }
+}
+
+/* Headings take focus for screen readers on each new step; no ring is drawn for that. */
+.ap-title:focus { outline: none; }
+/* Second buttons on the grey panel: white with a hairline, so they stay visible. */
+.ap-lower .pill.pill-soft, .ap-lower .pill.pill-soft:focus-visible { background: var(--white); border-color: var(--line); }
+@media (hover: hover) and (pointer: fine) { .ap-lower .pill.pill-soft:hover:not(:disabled) { background: var(--white); border-color: var(--quiet); } }
+.ap-lower .pill:disabled:not(.is-charging) { background: #dedbd6; }
+.ap-lower.is-banded .ap-drawer-in { margin: 0 auto; }
+.pill-chip.is-mark b { font-family: var(--font-display); font-weight: 800; font-size: var(--t-cap1); line-height: 1; }
+.pill-hold:not(.pill-bare):hover .pill-chip.is-mark, .pill-hold:focus-visible .pill-chip.is-mark { transform: translateY(-50%) rotate(0deg); }
+
+/* Black top card, the default: the top joins the dark frame and the light panel rises under it. The toggle sets data-top="light" for the white top. */
+html:not([data-top="light"]) .ap-hero { background: var(--night); color: var(--on-dark); }
+html:not([data-top="light"]) .ap-lower { margin-top: 0; }
+html:not([data-top="light"]) .ap-hero .ap-brand, html:not([data-top="light"]) .ap-hero .ap-title, html:not([data-top="light"]) .ap-hero .ap-back { color: var(--on-dark); }
+html:not([data-top="light"]) .ap-hero .ap-sub, html:not([data-top="light"]) .ap-hero .ap-eyebrow, html:not([data-top="light"]) .ap-hero .ap-figure span { color: var(--on-dark-2); }
+html:not([data-top="light"]) .ap-hero .ap-menu, html:not([data-top="light"]) .ap-hero .hm-bell { background: rgb(255 255 255 / 0.1); color: var(--on-dark); }
+html:not([data-top="light"]) .ap-hero .ap-menu:hover, html:not([data-top="light"]) .ap-hero .hm-bell:hover, html:not([data-top="light"]) .ap-hero .ap-back:hover { background: rgb(255 255 255 / 0.18); }
+html:not([data-top="light"]) .ap-hero .hm-bell i { box-shadow: 0 0 0 2px var(--night); }
+html:not([data-top="light"]) .ap-hero .ap-preview { background: rgb(255 77 99 / 0.16); color: var(--red-on-dark); }
+html:not([data-top="light"]) .ap-hero .st-progress span { background: rgb(255 255 255 / 0.16); }
+html:not([data-top="light"]) .ap-hero .st-progress .is-on { background: var(--on-dark); }
+html:not([data-top="light"]) .ap-hero .hm-hi, html:not([data-top="light"]) .ap-hero .kp-left { color: var(--on-dark-2); }
+html:not([data-top="light"]) .ap-hero .hm-amt, html:not([data-top="light"]) .ap-hero .kp-amt { color: var(--white); }
+html:not([data-top="light"]) .ap-hero .hm-amt small, html:not([data-top="light"]) .ap-hero .kp-amt span, html:not([data-top="light"]) .ap-hero .kp-amt small { color: var(--on-dark-2); }
+html:not([data-top="light"]) .ap-hero .ap-figure.is-red strong { color: var(--red-on-dark); }
+html:not([data-top="light"]) .ap-hero .ap-message { color: var(--on-dark); }
+html:not([data-top="light"]) .ap-hero .kp-to { background: rgb(255 255 255 / 0.1); }
+html:not([data-top="light"]) .ap-hero .kp-to .hm-ini { background: var(--white); color: var(--ink); }
+html:not([data-top="light"]) .ap-hero .kp-left.is-over { color: var(--red-on-dark); }
+html:not([data-top="light"]) .ap-hero :focus-visible { outline-color: var(--on-dark); }
+
+.ap-theme { display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: 50%; background: var(--wash); color: var(--ink); cursor: pointer; overflow: hidden; }
+.ap-theme:hover { background: var(--line); }
+.ap-theme-icon { display: grid; animation: theme-spin 520ms var(--ease); }
+.ap-theme svg { width: 20px; height: 20px; }
+html:not([data-top="light"]) .ap-hero .ap-theme { background: rgb(255 255 255 / 0.1); color: var(--on-dark); }
+html:not([data-top="light"]) .ap-hero .ap-theme:hover { background: rgb(255 255 255 / 0.18); }
+@keyframes theme-spin { from { opacity: 0; transform: rotate(-90deg) scale(0); } }
+
+/* The switch between tops: a circle spreads from the toggle (to black) or shrinks back into it (to white). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-top-sweep="out"]::view-transition-old(root) { z-index: 2; }
+:root[data-top-sweep="out"]::view-transition-new(root) { z-index: 1; }
+:root[data-top-sweep] *, :root[data-top-sweep] *::before, :root[data-top-sweep] *::after { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .ap-theme-icon { animation: none; } }
+
+/* Top bar on small phones: the brand never shrinks; the dev-only Preview tag gives way first. */
+.ap-brand { flex: none; }
+@media (max-width: 420px) { .ap-bar .ap-preview { display: none; } .ap-bar-end { gap: var(--s1); } }

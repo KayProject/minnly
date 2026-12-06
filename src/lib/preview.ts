@@ -22,6 +22,7 @@ const state = {
   spent: 30_000_000,
   revoked: null as string | null,
   signedOut: false,
+  empty: false,
 };
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -41,7 +42,7 @@ async function answer(path: string, method: string, body: string | null): Promis
   if (path === "/api/contract") return ok({ ready: true, giftsContract: CONTRACT, chainId: 42220 });
   if (path === "/api/budget/key") return ok({ address: CONTRACT, publicKey: "0x04", giftsContract: CONTRACT });
   if (path === "/api/budget/setup-fee") return await wait(900), ok({ feeUnits: "1000000", agent: CONTRACT, frontTx: null });
-  if (path === "/api/budget" && method === "POST") return (state.revoked = null), ok({ ok: true });
+  if (path === "/api/budget" && method === "POST") return remember(true), (state.signedOut = false), (state.revoked = null), ok({ ok: true });
   if (path === "/api/budget/revoked") return (state.revoked = iso(0)), ok({ ok: true });
   if (path === "/api/me" && state.signedOut) return ok({ error: "signed_out" }, 401);
   if (path === "/api/me")
@@ -59,9 +60,9 @@ async function answer(path: string, method: string, body: string | null): Promis
     const heard = 'Send Chidi $15 on Saturday for his new job "Congratulations on the new job"';
     return ok({ heard, parsed: parse(heard) });
   }
-  if (path === "/api/auth/signout") return ok({ ok: true });
+  if (path === "/api/auth/signout") return remember(false), (state.signedOut = true), ok({ ok: true });
   if (path === "/api/auth/challenge") return ok({ challenge: "preview" });
-  if (path === "/api/auth/passkey") return await wait(600), (state.signedOut = false), ok({ ok: true });
+  if (path === "/api/auth/passkey") return await wait(600), remember(true), (state.signedOut = false), ok({ ok: true });
   if (path === "/api/people" && method === "POST") {
     const p = { id: "p" + (state.people.length + 1), name: String(data.name), from_name: data.fromName ? String(data.fromName) : null };
     state.people.push(p);
@@ -96,13 +97,23 @@ async function answer(path: string, method: string, body: string | null): Promis
   return null;
 }
 
+/** Preview sign-in lasts for the browser tab, like a session cookie, so /app stays shut until Sign in is pressed. */
+const SIGNED_IN = "minnly-preview-signed-in";
+function remember(on: boolean) {
+  if (on) sessionStorage.setItem(SIGNED_IN, "1");
+  else sessionStorage.removeItem(SIGNED_IN);
+}
+
 /** Wraps fetch once, in the browser, when preview is on. A USDT balance read answers $5. */
 export function installPreview() {
   if (!PREVIEW || typeof window === "undefined") return;
   const w = window as Window & { __minnlyPreview?: boolean };
   if (w.__minnlyPreview) return;
   w.__minnlyPreview = true;
-  state.signedOut = new URLSearchParams(location.search).has("signedout");
+  const q = new URLSearchParams(location.search);
+  // Screen jumps (?at=) from the dev-only screens index open straight in; everything else needs Sign in first.
+  state.signedOut = q.has("signedout") || (!q.has("at") && sessionStorage.getItem(SIGNED_IN) !== "1");
+  state.empty = q.has("empty");
   const real = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
@@ -114,7 +125,7 @@ export function installPreview() {
     }
     if (url.hostname.includes("forno") && body?.includes("0x70a08231")) {
       const q = JSON.parse(body);
-      const one = (x: { id: number }) => ({ jsonrpc: "2.0", id: x.id, result: "0x" + (5_000_000).toString(16).padStart(64, "0") });
+      const one = (x: { id: number }) => ({ jsonrpc: "2.0", id: x.id, result: "0x" + (state.empty ? 0 : 5_000_000).toString(16).padStart(64, "0") });
       return ok(Array.isArray(q) ? q.map(one) : one(q));
     }
     return real(input, init);
@@ -125,4 +136,10 @@ export function installPreview() {
 export async function previewWallet() {
   await wait(900);
   return { address: "0x" + "22".repeat(20), signer: null } as unknown;
+}
+
+/** Preview only: `?at=<screen>` opens a flow on that screen, so every screen has its own link. */
+export function previewAt(): string | null {
+  if (!PREVIEW || typeof window === "undefined") return null;
+  return new URLSearchParams(location.search).get("at");
 }

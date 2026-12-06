@@ -7,11 +7,11 @@ export type PillVariant = "solid" | "ghost" | "glass";
 
 const cls = (variant: PillVariant, chip: boolean, extra?: string) => ["pill", `pill-${variant}`, chip ? "" : "pill-bare", extra].filter(Boolean).join(" ");
 
-// Phosphor ArrowUpRight, bold weight.
+// Remix Icon.
 export function PillArrow() {
   return (
-    <svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true">
-      <path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z" />
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+      <path d="M16.0037 9.41421L7.39712 18.0208L5.98291 16.6066L14.5895 8H7.00373V6H18.0037V17H16.0037V9.41421Z" />
     </svg>
   );
 }

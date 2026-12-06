@@ -1,0 +1,2 @@
+/* The drawn name sits at about cap height of the text around it. */
+svg.wordmark, .ap-brand svg.wordmark, .nav-brand svg.wordmark { width: auto; height: 0.95em; flex: none; }

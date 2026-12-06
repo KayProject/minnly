@@ -1,31 +1,38 @@
 import Link from "next/link";
-import { FitWord } from "./FitWord";
-import { StartCta } from "./Cta";
-import { CLOSE } from "./content";
+import { Mark } from "../parts/Mark";
+import { Year } from "./Year";
 
-/** The landing page closes on the question and button, the links, then the wordmark edge to edge. */
+// Remix Icon, fill style (24 grid).
+const ICONS: Record<string, string> = {
+  agent: "M13.5 2C13.5 2.44425 13.3069 2.84339 13 3.11805V5H18C19.6569 5 21 6.34315 21 8V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V8C3 6.34315 4.34315 5 6 5H11V3.11805C10.6931 2.84339 10.5 2.44425 10.5 2C10.5 1.17157 11.1716 0.5 12 0.5C12.8284 0.5 13.5 1.17157 13.5 2ZM0 10H2V16H0V10ZM24 10H22V16H24V10ZM9 14.5C9.82843 14.5 10.5 13.8284 10.5 13C10.5 12.1716 9.82843 11.5 9 11.5C8.17157 11.5 7.5 12.1716 7.5 13C7.5 13.8284 8.17157 14.5 9 14.5ZM16.5 13C16.5 12.1716 15.8284 11.5 15 11.5C14.1716 11.5 13.5 12.1716 13.5 13C13.5 13.8284 14.1716 14.5 15 14.5C15.8284 14.5 16.5 13.8284 16.5 13Z",
+  terms: "M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z",
+  privacy: "M12 1L20.2169 2.82598C20.6745 2.92766 21 3.33347 21 3.80217V13.7889C21 15.795 19.9974 17.6684 18.3282 18.7812L12 23L5.6718 18.7812C4.00261 17.6684 3 15.795 3 13.7889V3.80217C3 3.33347 3.32553 2.92766 3.78307 2.82598L12 1ZM16.4524 8.22183L11.5019 13.1709L8.67421 10.3431L7.25999 11.7574L11.5026 16L17.8666 9.63604L16.4524 8.22183Z",
+  cookies: "M4.9289 4.92906C7.03698 2.821 9.85202 1.85005 12.6108 2.01773C12.991 2.04083 13.1781 2.48567 13.0274 2.83549C12.477 4.11347 12.7239 5.65279 13.7678 6.69663C14.3308 7.2596 15.0378 7.58976 15.7702 7.68859C16.048 7.72607 16.2735 7.95158 16.311 8.22934C16.4098 8.96176 16.74 9.66875 17.3029 10.2318C18.3468 11.2756 19.8855 11.5218 21.1633 10.9712C21.513 10.8205 21.9578 11.0074 21.981 11.3876C22.1492 14.1468 21.1789 16.9622 19.0705 19.0706C15.1653 22.9759 8.83414 22.9759 4.9289 19.0706C1.02372 15.1654 1.02368 8.83427 4.9289 4.92906ZM9.87812 14.1214C9.29233 13.5357 8.34279 13.5357 7.75703 14.1214C7.17156 14.7072 7.17141 15.6568 7.75703 16.2425C8.34271 16.8282 9.29231 16.828 9.87812 16.2425C10.4639 15.6567 10.4639 14.7072 9.87812 14.1214ZM15.8889 13.7679C15.3031 13.1822 14.3536 13.1823 13.7678 13.7679C13.182 14.3537 13.182 15.3032 13.7678 15.889C14.3536 16.4747 15.3031 16.4748 15.8889 15.889C16.4744 15.3032 16.4745 14.3536 15.8889 13.7679ZM10.2316 8.11069C9.64586 7.52512 8.69627 7.52504 8.11054 8.11069C7.52482 8.69642 7.52494 9.64598 8.11054 10.2318C8.69633 10.8176 9.64585 10.8176 10.2316 10.2318C10.8174 9.64599 10.8174 8.69646 10.2316 8.11069Z",
+  github: "M12.001 2C6.47598 2 2.00098 6.475 2.00098 12C2.00098 16.425 4.86348 20.1625 8.83848 21.4875C9.33848 21.575 9.52598 21.275 9.52598 21.0125C9.52598 20.775 9.51348 19.9875 9.51348 19.15C7.00098 19.6125 6.35098 18.5375 6.15098 17.975C6.03848 17.6875 5.55098 16.8 5.12598 16.5625C4.77598 16.375 4.27598 15.9125 5.11348 15.9C5.90098 15.8875 6.46348 16.625 6.65098 16.925C7.55098 18.4375 8.98848 18.0125 9.56348 17.75C9.65098 17.1 9.91348 16.6625 10.201 16.4125C7.97598 16.1625 5.65098 15.3 5.65098 11.475C5.65098 10.3875 6.03848 9.4875 6.67598 8.7875C6.57598 8.5375 6.22598 7.5125 6.77598 6.1375C6.77598 6.1375 7.61348 5.875 9.52598 7.1625C10.326 6.9375 11.176 6.825 12.026 6.825C12.876 6.825 13.726 6.9375 14.526 7.1625C16.4385 5.8625 17.276 6.1375 17.276 6.1375C17.826 7.5125 17.476 8.5375 17.376 8.7875C18.0135 9.4875 18.401 10.375 18.401 11.475C18.401 15.3125 16.0635 16.1625 13.8385 16.4125C14.201 16.725 14.5135 17.325 14.5135 18.2625C14.5135 19.6 14.501 20.675 14.501 21.0125C14.501 21.275 14.6885 21.5875 15.1885 21.4875C19.259 20.1133 21.9999 16.2963 22.001 12C22.001 6.475 17.526 2 12.001 2Z",
+};
+
+const LINKS = [
+  { href: "/agent", label: "The agent", icon: "agent" },
+  { href: "/terms", label: "Terms", icon: "terms" },
+  { href: "/privacy", label: "Privacy", icon: "privacy" },
+  { href: "/cookies", label: "Cookies", icon: "cookies" },
+  { href: "https://github.com/KayProject/minnly", label: "Code on GitHub", icon: "github" },
+];
+
+/** The mark and one row of icon links. No words on show; each link names itself to screen readers and on hover. */
 export function Footer() {
   return (
     <footer className="site-footer">
-      <div className="footer-close">
-        <p className="footer-question">{CLOSE}</p>
-        <StartCta />
-      </div>
-      <div className="footer-row">
-        <p>Minnly runs on Celo. Gifts are held by a public contract until they are claimed or returned.</p>
-        <nav aria-label="Legal and about">
-          <Link href="/agent">The agent</Link>
-          <Link href="/terms">Terms</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/cookies">Cookies</Link>
-          <a href="https://github.com/KayProject/minnly">Code</a>
-        </nav>
-      </div>
-      <div className="footer-mark" aria-hidden="true">
-        <FitWord className="footer-word" text="Minnly" gutter={0} phoneGutter={0} />
-        <span className="footer-knot" />
-      </div>
-      <p className="footer-legal">Minnly is made by Namite Studio.</p>
+      <Link href="/" className="footer-mark" aria-label="Minnly home"><Mark /></Link>
+      <nav className="footer-icons" aria-label="Legal and about">
+        {LINKS.map((l) => {
+          const icon = <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={ICONS[l.icon]} /></svg>;
+          return l.href.startsWith("http")
+            ? <a key={l.href} href={l.href} className="footer-icon" aria-label={l.label} title={l.label} target="_blank" rel="noreferrer">{icon}</a>
+            : <Link key={l.href} href={l.href} className="footer-icon" aria-label={l.label} title={l.label}>{icon}</Link>;
+        })}
+      </nav>
+      <p className="footer-legal">&copy; <Year /> Namite Studios</p>
     </footer>
   );
 }

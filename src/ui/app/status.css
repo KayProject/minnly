@@ -1,0 +1,99 @@
+/* Outcome badges, whole-screen states, alerts and toasts. */
+.tn { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; color: var(--white); box-shadow: 0 0 0 4px var(--paper); }
+.tn svg { width: 22px; height: 22px; }
+.tn.is-sm { width: 24px; height: 24px; box-shadow: none; }
+.tn.is-sm svg { width: 12px; height: 12px; }
+.tn-ok { background: var(--ok-text); }
+.tn-bad { background: var(--red); }
+.tn-off { background: var(--night); }
+.tn-info { background: var(--night); }
+.tn-wait { background: var(--ink-2); }
+.tn-dots { display: flex; gap: 4px; }
+.tn-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: tn-dot 1.2s ease-in-out infinite; }
+.tn-dots i:nth-child(2) { animation-delay: 0.15s; }
+.tn-dots i:nth-child(3) { animation-delay: 0.3s; }
+.tn.is-sm .tn-dots i { width: 3px; height: 3px; }
+@keyframes tn-dot { 0%, 100% { opacity: 0.35; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+/* Whole-screen state: dark stage, the gift, the badge tucked on its corner. */
+.rs { display: grid; gap: var(--s6); }
+.rs-stage {
+  display: grid; place-items: center; min-height: 232px; padding: var(--s6); border-radius: var(--r-card); background: var(--night);
+  background-image: radial-gradient(110% 80% at 50% 115%, var(--rs-glow, rgb(221 4 38 / 0.35)), transparent 62%);
+}
+.rs-stage.is-ok { --rs-glow: rgb(61 220 132 / 0.28); }
+.rs-stage.is-bad { --rs-glow: rgb(221 4 38 / 0.45); }
+.rs-stage.is-off, .rs-stage.is-wait, .rs-stage.is-info { --rs-glow: rgb(241 241 241 / 0.12); }
+.rs-pic { position: relative; }
+.rs-pic img { display: block; width: 136px; height: 136px; object-fit: contain; filter: drop-shadow(0 24px 24px rgb(0 0 0 / 0.5)); animation: rs-in 600ms var(--ease) both; }
+.rs-stage.is-off .rs-pic img, .rs-stage.is-bad .rs-pic img { filter: drop-shadow(0 24px 24px rgb(0 0 0 / 0.5)) saturate(0.4) brightness(0.85); }
+.rs-pic .tn { position: absolute; right: -4px; bottom: 4px; box-shadow: 0 0 0 4px var(--night); animation: rs-pop 420ms 280ms var(--ease) both; }
+.rs-body { display: grid; gap: var(--s2); }
+.rs-body p { margin: 0; }
+@keyframes rs-in { from { opacity: 0; transform: translateY(12px) scale(0.94); } }
+@keyframes rs-pop { from { opacity: 0; transform: scale(0.4); } }
+
+/* Alert: centred card, badge on top. */
+.ap-alert { width: min(360px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: var(--r-card); background: var(--paper); color: var(--ink); font-family: var(--font-ui); box-shadow: 0 32px 64px -24px rgb(0 0 0 / 0.5); }
+.ap-alert::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.ap-alert[open] { animation: al-in var(--motion-slow) var(--ease); }
+.ap-alert-in { display: grid; justify-items: center; gap: var(--s3); padding: var(--s6) var(--s6) var(--s4); text-align: center; }
+.ap-alert-t { margin: var(--s1) 0 0; font-family: var(--font-display); font-weight: 800; font-size: var(--t-title3); line-height: 1.2; letter-spacing: -0.01em; }
+.ap-alert-body { display: grid; gap: var(--s2); font-size: var(--t-cap2); line-height: 1.5; color: var(--ink-2); }
+.ap-alert-body p { margin: 0; }
+.ap-alert-actions { display: grid; gap: var(--s2); width: 100%; margin-top: var(--s3); }
+.ap-alert .pill { width: 100%; height: 52px; justify-content: center; font-size: var(--t-body); padding: 4px 56px; }
+.ap-alert .pill-chip { width: 40px; height: 40px; }
+.ap-alert .pill.pill-soft { background: var(--wash); color: var(--ink); box-shadow: none; }
+.ap-alert :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@keyframes al-in { from { opacity: 0; transform: scale(0.94); } }
+
+/* Toast. */
+.ap-toast-wrap { position: fixed; top: max(var(--s4), env(safe-area-inset-top)); left: 0; right: 0; z-index: 70; display: grid; justify-items: center; pointer-events: none; }
+.ap-toast { display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4) 0 var(--s2); border-radius: var(--r-control); background: var(--night); color: var(--on-dark); font-family: var(--font-ui); font-size: var(--t-cap2); font-weight: 500; box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.5); animation: tt-in 2600ms var(--ease) both; }
+@keyframes tt-in { 0% { opacity: 0; transform: translateY(-16px); } 10%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+
+@media (prefers-reduced-motion: reduce) { .tn-dots i, .rs-pic img, .rs-pic .tn, .ap-alert[open] { animation: none; } }
+
+/* Outcome: a white screen, a drawn mark, the amount counting up. Colour lives only in the mark. */
+.ap-panel.oc { background: var(--white); padding: var(--s6); cursor: default; }
+.oc-mid { flex: 1; display: grid; align-content: center; justify-items: center; gap: var(--s3); text-align: center; }
+.oc-mark { width: 96px; height: 96px; margin-bottom: var(--s3); overflow: visible; }
+.oc-ring, .oc-stroke { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.oc-ring { stroke: var(--line); stroke-width: 3; animation: oc-draw 600ms var(--ease) forwards; }
+.oc-stroke { stroke-width: 5; animation: oc-draw 360ms 520ms var(--ease) forwards; }
+.oc-stroke.is-2 { animation-delay: 700ms; }
+.oc-mark.is-ok .oc-stroke { stroke: var(--ok-text); }
+.oc-mark.is-ok .oc-ring { animation: oc-draw 600ms var(--ease) forwards, oc-ring-ok 400ms 520ms ease forwards; }
+.oc-mark.is-bad .oc-stroke { stroke: var(--red); }
+.oc-mark.is-bad .oc-ring { animation: oc-draw 600ms var(--ease) forwards, oc-ring-bad 400ms 520ms ease forwards; }
+.oc-mark.is-bad { animation: oc-shake 420ms 960ms ease both; }
+.oc-mark.is-done .oc-stroke { stroke: var(--ink); }
+.oc-mark.is-done .oc-ring { animation: oc-draw 600ms var(--ease) forwards, oc-ring-done 400ms 520ms ease forwards; }
+.oc-mark.is-wait .oc-ring { stroke: var(--ink); stroke-dasharray: 0.25 0.75; stroke-dashoffset: 0; transform-origin: center; animation: oc-spin 1s linear infinite; }
+@keyframes oc-draw { to { stroke-dashoffset: 0; } }
+@keyframes oc-ring-ok { to { stroke: var(--ok-text); } }
+@keyframes oc-ring-bad { to { stroke: var(--red); } }
+@keyframes oc-ring-done { to { stroke: var(--ink); } }
+@keyframes oc-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes oc-spin { to { transform: rotate(360deg); } }
+.oc-amt { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 3rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.oc-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--t-title2); line-height: 1.1; letter-spacing: -0.02em; animation: oc-up 500ms 300ms var(--ease) both; }
+.oc-body { max-width: 320px; font-size: var(--t-cap2); line-height: 1.55; color: var(--quiet); animation: oc-up 500ms 400ms var(--ease) both; }
+.oc-body p { margin: 0; }
+.oc-more { width: 100%; max-width: 400px; display: grid; gap: var(--s3); margin-top: var(--s4); text-align: left; animation: oc-up 500ms 500ms var(--ease) both; }
+.oc-foot { flex: none; display: grid; gap: var(--s2); justify-items: center; width: 100%; max-width: 440px; margin: 0 auto; }
+.oc-actions { display: grid; gap: var(--s2); width: 100%; }
+.oc-actions { justify-items: center; }
+.oc-actions .pill { width: calc(100% - 2 * var(--s4)); justify-content: center; padding: 4px 56px; }
+.oc-tap { min-height: var(--target); padding: 0 var(--s4); border: 0; background: none; color: var(--quiet); font: inherit; font-size: var(--t-foot); cursor: pointer; }
+.oc-tap:hover { color: var(--ink); }
+@keyframes oc-up { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 600px) { .ap-panel.oc { padding: max(var(--s6), env(safe-area-inset-top)) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) {
+  .oc-ring, .oc-stroke { animation: none; stroke-dashoffset: 0; }
+  .oc-mark.is-ok .oc-ring { stroke: var(--ok-text); }
+  .oc-mark.is-bad .oc-ring { stroke: var(--red); }
+  .oc-mark.is-done .oc-ring { stroke: var(--ink); }
+  .oc-mark.is-bad, .oc-title, .oc-body, .oc-more { animation: none; }
+}

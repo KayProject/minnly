@@ -59,8 +59,8 @@ export function SlideToConfirm({ label, busyLabel, onConfirm, disabled = false, 
         {busy ? (
           <svg viewBox="0 0 24 24" width="18" height="18" className="slide-spin" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
         ) : (
-          // Phosphor ArrowRight, bold weight.
-          <svg viewBox="0 0 256 256" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M224.49,136.49l-72,72a12,12,0,0,1-17-17L187,140H40a12,12,0,0,1,0-24H187L135.51,64.48a12,12,0,0,1,17-17l72,72A12,12,0,0,1,224.49,136.49Z" /></svg>
+          // Remix Icon.
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z" /></svg>
         )}
       </button>
     </div>

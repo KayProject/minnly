@@ -14,17 +14,23 @@ img, svg { display: block; }
 /* The wide heavy face, for big words only. */
 .display { margin: 0; font-family: var(--font-display); font-weight: 800; line-height: 0.95; letter-spacing: -0.025em; }
 
-/* Cookie notice: one dark floating card, bottom right. */
+/* Cookie notice: one dark floating card, bottom right. It is a gate: the page waits, dimmed, until OK. */
+html:has(.notice[open]) { overflow: hidden; }
 .notice {
-  position: fixed; right: max(var(--s4), env(safe-area-inset-right)); bottom: max(var(--s4), env(safe-area-inset-bottom)); z-index: var(--layer-overlay);
-  width: min(352px, calc(100vw - 32px)); display: grid; gap: var(--s4); padding: var(--s4);
+  position: fixed; inset: auto max(var(--s4), env(safe-area-inset-right)) max(var(--s4), env(safe-area-inset-bottom)) auto; margin: 0; z-index: var(--layer-overlay);
+  width: min(352px, calc(100vw - 32px)); max-width: none; max-height: none; padding: var(--s4);
   background: rgb(18 18 18 / 0.92); color: var(--on-dark); border: 1px solid rgb(255 255 255 / 0.12); border-radius: 20px;
   -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  font-family: var(--font-ui);
   --pill-bg: var(--ground); --pill-fg: var(--ink);
 }
+.notice[open] { display: grid; gap: var(--s4); animation: notice-in 420ms var(--ease); }
+.notice::backdrop { background: rgb(11 11 11 / 0.35); }
 .notice p { margin: 0; font-size: var(--t-cap2); line-height: 1.45; }
-.notice a { text-underline-offset: 3px; }
+.notice a { color: inherit; text-underline-offset: 3px; }
 .notice .pill { justify-self: start; }
+.notice :focus-visible { outline: 2px solid var(--on-dark); outline-offset: 2px; }
+@keyframes notice-in { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-transparency: reduce) { .notice { background: var(--night); backdrop-filter: none; } }
 
 /* Legal and about pages: plain reading on the light ground. */

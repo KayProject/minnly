@@ -1,30 +1,46 @@
 "use client";
-import { useEffect, useState } from "react";
+/* eslint-disable @next/next/no-img-element -- small local marks and gift art at fixed sizes */
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { erc20Abi, formatUnits, type Address, type Hex } from "viem";
 import { PillButton } from "@/ui/kit/PillButton";
-import { AppShell, StepNav } from "@/ui/app/AppShell";
+import { HoldButton } from "@/ui/kit/HoldButton";
+import { AppShell, HeroHead, StepNav } from "@/ui/app/AppShell";
 import { Details } from "@/ui/app/Sheet";
-import { Loading } from "@/ui/app/Loading";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
 import { createBudgetWallet, grantBudget, paySetupFee, recoverBudgetWallet, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
 import { SETUP_FEE_UNITS } from "@/lib/budget/fee";
 import { publicClient } from "@/lib/chain/public";
 import { USDT } from "@/lib/chain/constants";
 import { parseUsd } from "@/lib/gifts/split";
+import { previewAt } from "@/lib/preview";
+import { Mark } from "@/ui/parts/Mark";
+import "./setup.css";
 
-type Step = "begin" | "fund" | "rules" | "granting";
+type Step = "tour" | "passkey" | "fund" | "rules" | "confirm" | "notify" | "done";
 type Granted = { session: unknown; tx: Hex | null; fee: { feeUnits: string; agent: Address }; feeTx?: Hex | null };
 type Wallet = Awaited<ReturnType<typeof createBudgetWallet>>;
 
 const MONTHS = [3, 6, 12].map((m) => ({ value: String(m), label: `${m} months`, hint: m === 12 ? "Covers every birthday" : undefined }));
-const STEP_NO: Record<Step, number> = { begin: 1, fund: 2, rules: 3, granting: 3 };
-const HEAD: Record<Step, [string, string]> = {
-  begin: ["Start a budget", "Set money aside for gifts. Minnly sends each one on its day, and each person chooses what theirs becomes."],
-  fund: ["Add money", "Send dollars from MiniPay or Valora. $2 is enough to start: $1 to give and the one-time $1 setup fee."],
+// The bars at the top count the five setup screens; the tour and the finish stand outside them.
+const STEP_NO: Partial<Record<Step, number>> = { passkey: 1, fund: 2, rules: 3, confirm: 4, notify: 5 };
+const HEAD: Record<Exclude<Step, "tour">, [string, string]> = {
+  passkey: ["Make your passkey", "Your face or fingerprint opens your budget. There's no password to remember."],
+  fund: ["Add money", "Send dollars from MiniPay or Valora. $2 gets you started: $1 to give and the one-time $1 setup fee."],
   rules: ["Monthly limit", "The most Minnly can give in gifts each month."],
-  granting: ["Monthly limit", "The most Minnly can give in gifts each month."],
+  confirm: ["Check and confirm", "Your phone asks you to confirm twice: once for the budget, once for the $1 setup fee."],
+  notify: ["Turn on notifications", "Know when a gift goes out and when it's opened."],
+  done: ["Your budget is ready", "Tell Minnly who to send gifts to and when. It takes care of the rest."],
 };
+
+const TOUR = [
+  { title: "Set money aside once", sub: "Add dollars and choose a monthly limit. Minnly handles the rest." },
+  { title: "Tell it who and when", sub: "Type it or say it. Minnly remembers the date, every year." },
+  { title: "They choose what it becomes", sub: "On the day, they get a link and pick naira, gold, dollars or crypto. Or they pass it on." },
+  { title: "You stay in charge", sub: "Switch Minnly off any time. A gift nobody opens comes back to you." },
+];
+
+const longDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 const ERRORS: Record<string, string> = {
   no_setup: "Your setup timed out. Reload the page and start again.",
@@ -46,25 +62,37 @@ function explain(e: unknown) {
   return ERRORS[err?.message] ?? "Something went wrong on our side. Nothing was taken. Try again in a minute.";
 }
 
+
 export function StartFlow() {
   const router = useRouter();
   const [ready, setReady] = useState<boolean | null>(null);
-  const [step, setStep] = useState<Step>("begin");
+  const [step, setStep] = useState<Step>("tour");
+  const [card, setCard] = useState(0);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [cap, setCap] = useState("50");
   const [months, setMonths] = useState("12");
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState<"passkey" | "signin" | "grant" | "notify" | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const [granted, setGranted] = useState<Granted | null>(null);
+  const swipe = useRef<number | null>(null);
+  const [now, setNow] = useState<number | null>(null);
+
+  // Preview only: jump straight to a later screen.
+  useEffect(() => {
+    const at = previewAt() as Step | null;
+    if (!at || at === "tour") return;
+    if (at === "passkey") return void queueMicrotask(() => setStep("passkey"));
+    createBudgetWallet().then((w) => { setWallet(w); setNow(Date.now()); setStep(at); });
+  }, []);
 
   useEffect(() => {
     fetch("/api/contract").then((r) => r.json()).then((c) => setReady(Boolean(c.ready))).catch(() => setReady(false));
   }, []);
 
   useEffect(() => {
-    if (step !== "fund" || !wallet) return;
+    if ((step !== "fund" && step !== "confirm") || !wallet) return;
     const read = () =>
       publicClient().readContract({ address: USDT, abi: erc20Abi, functionName: "balanceOf", args: [wallet.address as Address] }).then(setBalance).catch(() => {});
     read();
@@ -72,8 +100,14 @@ export function StartFlow() {
     return () => clearInterval(t);
   }, [step, wallet]);
 
+  function go(next: Step) {
+    setError(null);
+    if (next === "confirm") setNow(Date.now());
+    setStep(next);
+  }
+
   async function openWallet(existing: boolean) {
-    setBusy(true);
+    setBusy("passkey");
     setError(null);
     try {
       setWallet(existing ? await recoverBudgetWallet() : await createBudgetWallet());
@@ -81,32 +115,32 @@ export function StartFlow() {
     } catch (e) {
       setError(explain(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   /** Someone who set up before signs in; a passkey whose setup never finished picks up at Add money. */
   async function signInAgain() {
-    setBusy(true);
+    setBusy("signin");
     setError(null);
     try {
       await signInWithPasskey();
       router.push("/app");
     } catch (e) {
       if ((e as Error)?.message === "no_budget") {
-        setBusy(false);
+        setBusy(null);
         return openWallet(true);
       }
       setError(signInMessage(e));
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  async function copy() {
+  async function copy(from: string) {
     if (!wallet) return;
     await navigator.clipboard.writeText(wallet.address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied(from);
+    setTimeout(() => setCopied(null), 2500);
   }
 
   const capOk = /^\d+(\.\d{1,2})?$/.test(cap) && Number(cap) >= 1 && Number(cap) <= 10000;
@@ -114,9 +148,8 @@ export function StartFlow() {
   /** Minnly pays Altana's key registration in CELO; the giver pays it back right after the grant. */
   async function grant() {
     if (!wallet || !capOk) return;
-    setBusy(true);
+    setBusy("grant");
     setError(null);
-    setStep("granting");
     try {
       let g = granted;
       if (!g) {
@@ -140,92 +173,234 @@ export function StartFlow() {
       }
       const r = await fetch("/api/budget", { method: "POST", body: JSON.stringify({ session: g.session, grantTx: g.tx, feeTx: g.feeTx }) });
       if (!r.ok) throw new Error((await r.json()).error);
-      router.push("/app");
+      setStep("notify");
     } catch (e) {
       setError(explain(e));
-      setStep("rules");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
+  }
+
+  /** Asks the browser for permission; either answer moves on. */
+  async function notify() {
+    setBusy("notify");
+    try {
+      if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+    } catch {}
+    setBusy(null);
+    setStep("done");
   }
 
   if (ready === false)
     return (
-      <AppShell step="closed">
-        <div className="ap-head"><h1 className="ap-title">Start a budget</h1><p className="ap-sub">Minnly isn&apos;t taking new budgets yet. Check back soon.</p></div>
-      </AppShell>
+      <AppShell step="closed" gift="closed" hero={<HeroHead title="Start a budget" sub="Minnly isn't taking new budgets yet. Check back soon." />} />
     );
 
-  const [title, sub] = HEAD[step];
-  const n = STEP_NO[step];
   const dollars = balance === null ? null : Number(formatUnits(balance, 6));
+  const need = Number(formatUnits(1_000_000n + SETUP_FEE_UNITS, 6));
   const funded = balance !== null && balance >= 1_000_000n + SETUP_FEE_UNITS;
+  const until = now === null ? "…" : longDate(new Date(now + Number(months) * 30 * 864e5));
+  const feeDue = granted && granted.feeTx === undefined && granted.fee.feeUnits !== "0";
+  const charge = (on: boolean) => (on ? "is-charging" : undefined);
+  const last = card === TOUR.length - 1;
+
   const actions =
-    step === "begin" ? (
+    step === "tour" ? (
       <>
-        <PillButton disabled={busy || ready === null} onClick={() => openWallet(false)}>{busy ? "Waiting for your phone…" : "Continue"}</PillButton>
-        <button type="button" className="ap-link" disabled={busy} onClick={signInAgain}>I&apos;ve set up before</button>
+        <PillButton disabled={ready === null && last} onClick={() => (last ? go("passkey") : setCard(card + 1))}>{last ? "Start my budget" : "Next"}</PillButton>
+        <PillButton chip={false} className="pill-soft" onClick={() => go("passkey")}>{last ? "Back to the start" : "Skip"}</PillButton>
+      </>
+    ) : step === "passkey" ? (
+      <>
+        <PillButton className={charge(busy === "passkey")} disabled={busy !== null || ready === null} onClick={() => openWallet(false)}>{busy === "passkey" ? "Waiting for your phone" : "Create my passkey"}</PillButton>
+        <PillButton chip={false} className={["pill-soft", charge(busy === "signin")].filter(Boolean).join(" ")} disabled={busy !== null} onClick={signInAgain}>{busy === "signin" ? "Waiting for your phone" : "I've set up before"}</PillButton>
       </>
     ) : step === "fund" ? (
       <>
-        <PillButton disabled={!funded} onClick={() => setStep("rules")}>{funded ? "Continue" : "Waiting for your first $2"}</PillButton>
-        <button type="button" className="ap-link" onClick={copy}>{copied ? "Copied" : "Copy your Minnly address"}</button>
+        <PillButton disabled={!funded} onClick={() => go("rules")}>{funded ? "Continue" : `Waiting for your first $${need}`}</PillButton>
+        <PillButton chip={false} className="pill-soft" onClick={() => copy("dock")}>{copied === "dock" ? "Copied" : "Copy your Minnly address"}</PillButton>
+      </>
+    ) : step === "rules" ? (
+      <PillButton type="submit" form="limit" disabled={!capOk}>Continue</PillButton>
+    ) : step === "confirm" ? (
+      <HoldButton busy={busy === "grant"} busyLabel="Confirm on your phone" disabled={busy !== null && busy !== "grant"} onConfirm={grant}>{feeDue ? "Hold to pay $1 and start" : "Hold to set my budget"}</HoldButton>
+    ) : step === "notify" ? (
+      <>
+        <PillButton className={charge(busy === "notify")} disabled={busy !== null} onClick={notify}>{busy === "notify" ? "Waiting for your answer" : "Turn on"}</PillButton>
+        <PillButton chip={false} className="pill-soft" disabled={busy !== null} onClick={() => go("done")}>Not now</PillButton>
       </>
     ) : (
-      <PillButton type="submit" form="limit" disabled={busy || !capOk}>{step === "granting" ? "Confirm on your phone…" : granted && granted.feeTx === undefined && granted.fee.feeUnits !== "0" ? "Pay $1 setup fee" : "Set my budget"}</PillButton>
+      <PillButton onClick={() => router.push("/app?new")}>Send your first gift</PillButton>
+    );
+
+  const back =
+    step === "passkey" ? () => { setCard(TOUR.length - 1); go("tour"); }
+    : step === "rules" ? () => go("fund")
+    : step === "confirm" && !granted ? () => go("rules")
+    : undefined;
+  const n = STEP_NO[step];
+  const nav = n ? <StepNav label="Setup" n={n} total={5} disabled={busy !== null} onBack={back} /> : undefined;
+  const [title, sub] = step === "tour" ? [TOUR[card].title, TOUR[card].sub] : HEAD[step];
+
+  return (
+    <AppShell step={step === "tour" ? `tour-${card}` : step} gift="none" menu={[{ label: "Your gifts", href: "/app" }]} nav={nav} actions={actions} hero={<HeroHead title={title} sub={sub} />}>
+      <div
+        className="su"
+        onPointerDown={(e) => { if (step === "tour") swipe.current = e.clientX; }}
+        onPointerUp={(e) => {
+          if (step !== "tour" || swipe.current === null) return;
+          const dx = e.clientX - swipe.current;
+          swipe.current = null;
+          if (dx < -48 && !last) setCard(card + 1);
+          if (dx > 48 && card > 0) setCard(card - 1);
+        }}
+      >
+        <div className="su-stage">
+          {step === "tour" && <TourScene n={card} />}
+
+          {step === "passkey" && (
+            <div className={`su-key${busy ? " is-busy" : ""}`}>
+              <span className="su-key-ring"><Mark /></span>
+              <span className="su-chip"><span className="su-dot is-ok" />Face or fingerprint</span>
+            </div>
+          )}
+
+          {step === "fund" && (
+            <div className="su-balance">
+              <span className="su-balance-label">Your balance</span>
+              <span className="su-amount" aria-live="polite">
+                {dollars === null ? <b>…</b> : <><b>${Math.floor(dollars)}</b><small>.{dollars.toFixed(2).split(".")[1]}</small></>}
+              </span>
+              <span className={`su-meter${funded ? " is-full" : ""}`} aria-hidden="true"><i style={{ "--fill": Math.min(1, (dollars ?? 0) / need) } as CSSProperties} /></span>
+              <span className="su-chip">
+                <span className={`su-dot ${funded ? "is-ok" : "is-live"}`} />
+                {funded ? "Ready to set your budget" : `Watching for your first $${need}`}
+              </span>
+            </div>
+          )}
+
+          {step === "rules" && (
+            <div className="su-big"><b>${capOk ? Number(cap).toLocaleString("en-US") : "…"}</b><span>a month, at most</span></div>
+          )}
+
+          {step === "confirm" && (
+            <div className="su-big"><b>${Number(cap).toLocaleString("en-US")}</b><span>a month until {until}</span></div>
+          )}
+
+          {step === "notify" && (
+            <div className="su-stack">
+              <div className="su-note"><span className="su-note-icon"><Mark /></span><div><b>Minnly</b><span>Tolu opened your gift and chose gold.</span><small>now</small></div></div>
+              <div className="su-note"><span className="su-note-icon"><Mark /></span><div><b>Minnly</b><span>Chidi&apos;s gift goes out tomorrow.</span><small>9:00</small></div></div>
+            </div>
+          )}
+
+          {step === "done" && (
+            <div className="su-stack">
+              <img className="su-gift" src="/gift/open-sm.webp" alt="" width={160} height={160} />
+              <span className="su-chip"><span className="su-dot is-ok" />${Number(cap).toLocaleString("en-US")} a month</span>
+            </div>
+          )}
+        </div>
+
+        {step === "tour" && (
+          <div className="su-dots">
+            {TOUR.map((t, i) => (
+              <button key={i} type="button" aria-label={`Card ${i + 1} of ${TOUR.length}: ${t.title}`} aria-current={i === card ? "step" : undefined} onClick={() => setCard(i)}>
+                <span className={i === card ? "is-on" : ""} />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {step === "fund" && wallet && (
+          <div className="su-from">
+            <span className="ap-label">Send from</span>
+            <div className="su-tiles">
+              {[["minipay", "MiniPay"], ["valora", "Valora"]].map(([id, name]) => (
+                <button key={id} type="button" className="su-tile" onClick={() => copy(id)}>
+                  <img src={`/marks/${id}.webp`} alt="" width={40} height={40} />
+                  <span><b>{name}</b><small aria-live="polite">{copied === id ? "Address copied" : "Copy address"}</small></span>
+                </button>
+              ))}
+            </div>
+            <Details>
+              <p>Your Minnly address:</p>
+              <p className="ap-key">{wallet.address}</p>
+              <p>The budget is kept in USDT on the Celo network. Sending from an exchange? Choose USDT and the Celo network when you withdraw. USDT sent on any other network won&apos;t arrive.</p>
+            </Details>
+          </div>
+        )}
+
+        {step === "rules" && (
+          <form id="limit" className="st-body" onSubmit={(e) => { e.preventDefault(); if (capOk) go("confirm"); }}>
+            <div className="ap-amount">
+              <div className="ap-amount-row">
+                <span className="ap-amount-cur" aria-hidden="true">$</span>
+                <input id="cap" aria-label="Monthly limit in dollars" inputMode="decimal" required value={cap} onChange={(e) => setCap(e.target.value.replace(/[^0-9.]/g, ""))} aria-invalid={!capOk} aria-describedby="cap-help" />
+                <span className="ap-unit">a month</span>
+              </div>
+              <p id="cap-help" className={`ap-hint is-two${capOk ? "" : " is-bad"}`}>{capOk ? "Anything from $1 to $10,000. Gifts wait for next month once it's reached." : "Enter an amount from 1 to 10,000, with at most two decimals."}</p>
+            </div>
+            <div className="ap-group">
+              <span className="ap-label">Keep it going for</span>
+              <SelectMenu label="Keep it going for" value={months} options={MONTHS} onChange={setMonths} />
+            </div>
+          </form>
+        )}
+
+        {step === "confirm" && (
+          <>
+            <ul className="su-receipt">
+              <li>Monthly limit<b>${Number(cap).toLocaleString("en-US")}</b></li>
+              <li>Runs until<b>{until}</b></li>
+              <li>Setup fee, once<b>$1.00</b></li>
+              <li>In your budget<b>{dollars === null ? "…" : `$${dollars.toFixed(2)}`}</b></li>
+            </ul>
+            <Details>
+              <p>The setup fee pays Altana, the network that keeps your budget key on record. It is charged once, when the budget is first set up.</p>
+              <p>Your phone gives Minnly a key that only works with the Minnly gift contract, only up to this limit and only until this date. The Celo network checks every gift against it. You can switch it off at any time.</p>
+            </Details>
+          </>
+        )}
+
+        {error && <p className="ap-error" role="alert">{error}</p>}
+      </div>
+    </AppShell>
+  );
+}
+
+/** The picture on each tour card, built from the app's own parts. */
+function TourScene({ n }: { n: number }) {
+  if (n === 0)
+    return (
+      <div className="su-stack">
+        <img className="su-gift" src="/gift/closed-sm.webp" alt="" width={160} height={160} />
+        <span className="su-chip"><span className="su-dot is-ok" />$50 a month</span>
+      </div>
+    );
+  if (n === 1)
+    return (
+      <div className="su-stack">
+        <p className="su-bubble">Send Tolu $20 on her birthday</p>
+        <span className="su-chip">14 March, every year</span>
+      </div>
+    );
+  if (n === 2)
+    return (
+      <div className="su-stack">
+        <img className="su-gift" src="/gift/open-sm.webp" alt="" width={160} height={160} />
+        <span className="su-marks" aria-hidden="true">
+          <img src="/marks/flag-ng.svg" alt="" width={40} height={40} />
+          <img src="/marks/gold.webp" alt="" width={40} height={40} />
+          <img src="/marks/flag-us.svg" alt="" width={40} height={40} />
+          <img src="/marks/usdt.svg" alt="" width={40} height={40} />
+        </span>
+      </div>
     );
   return (
-    <AppShell
-      step={step === "granting" ? "rules" : step}
-      gift={step === "begin" ? "closed" : "none"}
-      menu={[{ label: "Your gifts", href: "/app" }]}
-      nav={<StepNav label="Setup" n={n} total={3} disabled={busy} onBack={step === "rules" && !granted ? () => setStep("fund") : undefined} />}
-      actions={actions}
-    >
-      <div className="ap-head">
-        <h1 className="ap-title">{title}</h1>
-        <p className="ap-sub">{sub}</p>
-      </div>
-
-
-      {step === "fund" && wallet && (
-        <>
-          <div className="ap-figure">
-            <span>Your balance</span>
-            <strong aria-live="polite">{dollars === null ? "…" : `$${dollars.toFixed(2)}`}</strong>
-          </div>
-          <Details>
-            <p>Your Minnly address:</p>
-            <p className="ap-key">{wallet.address}</p>
-            <p>The budget is kept in USDT on the Celo network. Sending from an exchange? Choose USDT and the Celo network when you withdraw. USDT sent on any other network won&apos;t arrive.</p>
-          </Details>
-        </>
-      )}
-
-      {(step === "rules" || step === "granting") && (
-        <form id="limit" className="st-body" onSubmit={(e) => { e.preventDefault(); grant(); }}>
-          <div className="ap-amount">
-            <div className="ap-amount-row">
-              <span className="ap-amount-cur" aria-hidden="true">$</span>
-              <input id="cap" aria-label="Monthly limit in dollars" inputMode="decimal" required value={cap} onChange={(e) => setCap(e.target.value.replace(/[^0-9.]/g, ""))} aria-invalid={!capOk} aria-describedby="cap-help" />
-              <span className="ap-unit">a month</span>
-            </div>
-            <p id="cap-help" className={`ap-hint is-two${capOk ? "" : " is-bad"}`}>{capOk ? "Anything from $1 to $10,000. Gifts wait for next month once it's reached." : "Enter an amount from 1 to 10,000, with at most two decimals."}</p>
-          </div>
-          <div className="ap-group">
-            <span className="ap-label">Keep it going for</span>
-            <SelectMenu label="Keep it going for" value={months} options={MONTHS} onChange={setMonths} />
-          </div>
-          <p className="ap-note">A one-time $1 setup fee comes out of your balance when you set your budget. Your phone asks you to confirm it.</p>
-          <Details>
-            <p>The setup fee pays Altana, the network that keeps the key below on record. It is charged once, when the budget is first set up.</p>
-            <p>Your phone gives Minnly a key that only works with the Minnly gift contract, only up to this limit and only until this date. The Celo network checks every gift against it. You can switch it off at any time.</p>
-          </Details>
-        </form>
-      )}
-
-      {error && <p className="ap-error" role="alert">{error}</p>}
-      <Loading show={busy} label={step === "granting" ? "Setting your budget" : "Waiting for your phone"} />
-    </AppShell>
+    <div className="su-stack">
+      <div className="su-switch"><b>Minnly is on</b><i aria-hidden="true" /></div>
+      <span className="su-chip">Unopened gifts come back to you</span>
+    </div>
   );
 }

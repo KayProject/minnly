@@ -1,16 +1,21 @@
+"use client";
 import Link from "next/link";
 import { Mark } from "../parts/Mark";
-import { StartCta } from "./Cta";
+import { Wordmark } from "../parts/Wordmark";
+import { StartCta, useCta } from "./Cta";
 
-/** Top bar: the mark and name on the left, sign in and the main button on the right. Tone follows the section beneath. */
+/** Floating bar: the mark and name on the left, the main button on the right. */
 export function Nav() {
+  const cta = useCta();
   return (
-    <header className="site-nav" data-tone="light">
-      <Link className="nav-brand" href="/" aria-label="Minnly home"><Mark /><span>Minnly</span></Link>
-      <span className="nav-end">
-        <Link className="nav-link" href="/app">Sign in</Link>
-        <StartCta />
-      </span>
+    <header className="site-nav">
+      <div className="nav-bar">
+        <Link className="nav-brand" href="/" aria-label="Minnly home"><Mark /><Wordmark /></Link>
+        <span className="nav-end">
+          {!cta.receiver && <Link className="nav-link" href="/app">Sign in</Link>}
+          <StartCta />
+        </span>
+      </div>
     </header>
   );
 }

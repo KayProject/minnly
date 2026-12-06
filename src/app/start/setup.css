@@ -1,0 +1,90 @@
+/* Setup screens: a dark stage card on top that shows the idea, then a few words, then the buttons. */
+.su { display: grid; gap: var(--s6); }
+.su .ap-head { gap: var(--s2); }
+
+.su-stage {
+  position: relative; display: grid; place-items: center; min-height: 248px; padding: var(--s6); overflow: hidden;
+  border-radius: var(--r-card); background: var(--night); color: var(--on-dark);
+  background-image: radial-gradient(120% 80% at 50% 110%, rgb(221 4 38 / 0.35), transparent 60%);
+}
+.su-stage > * { position: relative; }
+.su-stack { display: grid; justify-items: center; gap: var(--s3); width: 100%; }
+.su-gift { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 24px 24px rgb(0 0 0 / 0.5)); }
+
+/* Small glass chips that sit on the stage. */
+.su-chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border-radius: var(--r-control);
+  background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.16); color: var(--on-dark); font-size: var(--t-foot); font-weight: 500; white-space: nowrap; }
+.su-chip.is-light { background: var(--paper); border-color: var(--line); color: var(--ink); }
+.su-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red-on-dark); flex: none; }
+.su-dot.is-live { animation: su-pulse 1.4s ease-out infinite; }
+.su-dot.is-ok { background: #3ddc84; }
+@keyframes su-pulse { 0% { box-shadow: 0 0 0 0 rgb(255 77 99 / 0.6); } 100% { box-shadow: 0 0 0 10px rgb(255 77 99 / 0); } }
+
+/* Tour scenes. */
+.su-bubble { max-width: 260px; padding: var(--s3) var(--s4); border-radius: 20px 20px 4px 20px; background: var(--paper); color: var(--ink); font-size: var(--t-cap1); line-height: 1.4; justify-self: center; box-shadow: 0 16px 32px -16px rgb(0 0 0 / 0.6); }
+.su-marks { display: flex; gap: var(--s2); }
+.su-marks img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--paper); border: 2px solid rgb(255 255 255 / 0.9); }
+.su-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; max-width: 280px; padding: var(--s3) var(--s4); border-radius: var(--r-field); background: var(--paper); color: var(--ink); }
+.su-switch b { font-size: var(--t-cap1); font-weight: 600; }
+.su-switch i { position: relative; width: 52px; height: 32px; border-radius: var(--r-control); background: #34c759; flex: none; }
+.su-switch i::after { content: ""; position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; border-radius: 50%; background: var(--white); box-shadow: 0 2px 4px rgb(0 0 0 / 0.2); }
+
+.su-dots { display: flex; justify-content: center; }
+.su-dots button { display: grid; place-items: center; min-width: 32px; height: var(--target); padding: 0; border: 0; background: none; cursor: pointer; }
+.su-dots span { width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: transform var(--motion-slow) var(--ease), background-color var(--motion-base) ease; }
+.su-dots .is-on { transform: scaleX(2.5); background: var(--ink); }
+
+/* Passkey: the wallet being made, locked to this phone. */
+.su-key { display: grid; justify-items: center; gap: var(--s3); }
+.su-key-ring { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.16); color: var(--on-dark); }
+.su-key-ring svg { width: 48px; height: 48px; }
+.su-key.is-busy .su-key-ring { animation: su-pulse 1.4s ease-out infinite; }
+
+/* Add money: the balance card, its progress to $2, and where to send from. */
+.su-balance { display: grid; justify-items: center; gap: var(--s3); width: 100%; }
+.su-balance-label { font-size: var(--t-foot); color: var(--on-dark-2); }
+.su-amount { display: flex; align-items: baseline; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.su-amount b { font-size: 4rem; font-weight: 800; }
+.su-amount small { font-size: 1.5rem; color: var(--on-dark-2); }
+.su-meter { width: 100%; max-width: 240px; height: 8px; border-radius: 4px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.su-meter i { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--red-on-dark); transform: scaleX(var(--fill, 0)); transform-origin: left center; transition: transform 900ms var(--ease); }
+.su-meter.is-full i { background: #3ddc84; }
+
+.su-from { display: grid; gap: var(--s3); }
+.su-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.su-tile { display: flex; align-items: center; gap: var(--s3); min-height: 64px; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-field); background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--motion-base) ease, transform var(--motion-fast) ease; }
+.su-tile:hover { border-color: var(--quiet); }
+.su-tile:active { transform: scale(0.98); }
+.su-tile img { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+.su-tile span { display: grid; gap: 2px; min-width: 0; }
+.su-tile b { font-size: var(--t-cap1); font-weight: 600; }
+.su-tile small { font-size: var(--t-foot2); color: var(--quiet); }
+
+/* Confirm: a short receipt of what is being set. */
+.su-receipt { list-style: none; margin: 0; padding: var(--s2) var(--s4); border-radius: var(--r-field); background: var(--wash); }
+.su-receipt li { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 48px; font-size: var(--t-cap2); color: var(--ink-2); }
+.su-receipt li + li { border-top: 1px solid var(--line); }
+.su-receipt b { font-size: var(--t-cap1); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.su-big { display: grid; justify-items: center; gap: var(--s1); }
+.su-big b { font-family: var(--font-display); font-weight: 800; font-size: 3.5rem; line-height: 0.9; letter-spacing: -0.03em; }
+.su-big span { font-size: var(--t-foot); color: var(--on-dark-2); }
+
+/* Notifications: what one would look like on the lock screen. */
+.su-note { display: flex; align-items: flex-start; gap: var(--s3); width: 100%; max-width: 300px; padding: var(--s3); border-radius: 20px;
+  background: rgb(255 255 255 / 0.14); border: 1px solid rgb(255 255 255 / 0.16); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.su-note + .su-note { opacity: 0.6; transform: scale(0.96); margin-top: calc(var(--s2) * -1); }
+.su-note-icon { color: var(--ink); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--paper); flex: none; }
+.su-note-icon svg { width: 24px; height: 24px; }
+.su-note div { display: grid; gap: 2px; min-width: 0; font-size: var(--t-foot); line-height: 1.35; }
+.su-note b { font-weight: 600; }
+.su-note small { color: var(--on-dark-2); font-size: var(--t-foot2); }
+
+@media (max-width: 600px) {
+  .su { gap: var(--s4); }
+  .su-stage { min-height: 216px; padding: var(--s4); }
+  .su-amount b { font-size: 3.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-dot.is-live, .su-key.is-busy .su-key-ring { animation: none; }
+}

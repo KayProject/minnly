@@ -1,0 +1,98 @@
+/* Giver home, layered: light card on top, the buttons on a dark band, the gifts in a light drawer. */
+
+.hm-hero { display: grid; justify-items: center; gap: var(--s2); padding-top: var(--s2); text-align: center; }
+.hm-hi { margin: 0; font-size: var(--t-cap2); color: var(--ink-2); }
+.hm-amt { margin: 0; display: flex; align-items: baseline; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; color: var(--ink); }
+.hm-amt b { font-size: clamp(3.5rem, 17vw, 4.75rem); font-weight: 800; }
+.hm-amt span { font-size: 2rem; }
+.hm-amt small { margin-left: 2px; font-size: 1.375rem; color: var(--ink-2); letter-spacing: -0.01em; }
+/* The badge that sits across the seam between the card and the band. */
+.hm-seam { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); display: inline-flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border-radius: var(--r-control); background: var(--paper); color: var(--ink); font-size: var(--t-foot); font-weight: 600; white-space: nowrap; box-shadow: 0 0 0 4px var(--night); }
+.hm-seam i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.hm-seam.is-low i { background: var(--red); }
+.hm-seam.is-off i { background: var(--quiet); }
+
+.ap-band .hm-off { flex: 1; margin: 0; padding: var(--s3) 0; text-align: center; font-size: var(--t-cap2); color: var(--on-dark-2); }
+
+
+.hm-sec { display: grid; align-content: start; gap: var(--s3); }
+.hm-sec-h { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 var(--s1); }
+.hm-sec-h h2 { margin: 0; font-size: var(--t-cap2); font-weight: 600; color: var(--ink); }
+.hm-all { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--target); margin: calc(var(--s2) * -1) calc(var(--s2) * -1) calc(var(--s2) * -1) 0; padding: 0 var(--s2); border: 0; background: none; color: var(--quiet); font: inherit; font-size: var(--t-foot); cursor: pointer; }
+.hm-all:hover { color: var(--ink); }
+
+/* Send again + this week, side by side. */
+.hm-pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
+.hm-faces { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.hm-face { display: grid; justify-items: center; align-content: center; gap: var(--s1); min-height: 80px; padding: var(--s2); border: 0; border-radius: 20px; background: var(--white); color: var(--ink); font: inherit; cursor: pointer; transition: transform var(--motion-fast) ease, background-color var(--motion-base) ease; }
+.hm-face:hover { box-shadow: inset 0 0 0 1px var(--line); }
+.hm-face:active { transform: scale(0.96); }
+.hm-face small { font-size: var(--t-foot2); font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-ini { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-family: var(--font-display); font-weight: 800; font-size: var(--t-cap1); background: var(--wash); color: var(--ink); }
+.hm-ini.is-add { background: var(--night); color: var(--white); }
+.hm-ini.is-add svg { width: 16px; height: 16px; }
+
+.hm-wk { display: grid; align-content: space-between; gap: var(--s3); padding: var(--s4); border-radius: 20px; background: var(--white); }
+.hm-wk-top { display: grid; gap: 2px; }
+.hm-wk-top small { font-size: var(--t-foot2); color: var(--quiet); }
+.hm-wk-top b { font-family: var(--font-display); font-weight: 800; font-size: 2.25rem; line-height: 1; letter-spacing: -0.03em; }
+.hm-wk-top span { font-size: var(--t-foot); color: var(--ink-2); }
+.hm-wk dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s1); }
+.hm-wk dl div { display: grid; gap: 0; }
+.hm-wk dt { font-size: 0.6875rem; color: var(--quiet); }
+.hm-wk dd { margin: 0; font-size: var(--t-cap2); font-weight: 600; }
+
+/* Gift cards. */
+.hm-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.hm-card { display: grid; gap: var(--s3); padding: var(--s3); border-radius: 20px; background: var(--white); }
+.hm-card-row { display: flex; align-items: center; gap: var(--s3); }
+.hm-card-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hm-card-t strong { font-size: var(--t-cap1); font-weight: 600; }
+.hm-card-t .ap-row-s { margin: 0; }
+.hm-card-v { flex: none; font-family: var(--font-display); font-weight: 800; font-size: var(--t-title3); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hm-card-act { display: grid; grid-template-columns: 1fr; }
+.hm-card-act button { min-height: var(--target); border: 0; border-radius: var(--r-control); background: var(--wash); color: var(--ink); font: inherit; font-size: var(--t-foot); font-weight: 600; cursor: pointer; transition: background-color var(--motion-base) ease; }
+.hm-card-act button:hover { background: var(--line); }
+.hm-card-act button.is-main { background: var(--night); color: var(--white); }
+.hm-card-act button.is-main:hover { background: var(--red); }
+
+.hm-empty { display: grid; justify-items: center; gap: var(--s2); padding: var(--s6) var(--s4); border-radius: 20px; background: var(--white); text-align: center; }
+.hm-empty img { width: 72px; height: 72px; object-fit: contain; }
+.hm-empty b { font-size: var(--t-cap1); }
+.hm-empty span { font-size: var(--t-foot); color: var(--quiet); }
+
+/* Bell with its unseen dot. */
+.hm-bell { position: relative; width: var(--target); height: var(--target); margin: 0; border-radius: 50%; background: var(--wash); display: grid; place-items: center; border: 0; color: var(--ink); cursor: pointer; }
+.hm-bell svg { width: 20px; height: 20px; }
+.hm-bell i { position: absolute; top: 10px; right: 11px; width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--wash); }
+
+/* Updates list. */
+.hm-ups { list-style: none; margin: 0; padding: 0; display: grid; }
+.hm-ups li { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.hm-ups li:last-child { border-bottom: 1px solid var(--line); }
+.hm-ups .tn { margin-top: 2px; }
+.hm-ups p { margin: 0; flex: 1; font-size: var(--t-cap2); line-height: 1.45; color: var(--ink); }
+.hm-ups small { display: block; margin-top: 2px; font-size: var(--t-foot2); color: var(--quiet); }
+.hm-ups li.is-new p { font-weight: 600; }
+
+.hm-bell:hover { background: var(--line); }
+
+.ap-sheet .hm-card { background: var(--wash); }
+.ap-sheet .hm-card .hm-ini { background: var(--white); }
+
+/* Amount keypad: who it's for and the amount on top, big round keys below. */
+.kp-hero { display: grid; justify-items: center; gap: var(--s3); padding-top: var(--s2); text-align: center; }
+.kp-to { display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s4) 0 4px; border-radius: var(--r-control); background: var(--wash); font-size: var(--t-cap2); font-weight: 600; }
+.kp-to .hm-ini { width: 32px; height: 32px; font-size: var(--t-foot); background: var(--night); color: var(--white); }
+.kp-amt { margin: 0; display: flex; align-items: baseline; justify-content: center; min-height: 4.75rem; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kp-amt span { font-size: 2.25rem; color: var(--ink-2); }
+.kp-amt b { font-size: clamp(3.5rem, 17vw, 4.75rem); font-weight: 800; animation: kp-in 260ms var(--ease) both; }
+.kp-amt small { font-size: 2rem; color: var(--ink-2); }
+.kp-left { margin: 0; font-size: var(--t-foot); color: var(--quiet); }
+.kp-left.is-over { color: var(--red-text); font-weight: 600; }
+.kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+.kp-key { display: grid; place-items: center; min-height: 60px; border: 0; border-radius: 20px; background: var(--white); color: var(--ink); font: inherit; font-family: var(--font-display); font-size: var(--t-title3); font-weight: 600; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform var(--motion-fast) ease, background-color var(--motion-base) ease; }
+.kp-key:hover { background: var(--paper); }
+.kp-key:active { transform: scale(0.95); background: var(--line); }
+@keyframes kp-in { from { opacity: 0.15; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .kp-amt b { animation: none; } }

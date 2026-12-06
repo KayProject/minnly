@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
-import { CookieNotice } from "@/ui/parts/CookieNotice";
+import { TOP_SCRIPT } from "@/ui/app/ThemeToggle";
 import "./globals.css";
 
 // Downloaded at build time and served from our own domain.
@@ -20,10 +20,13 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${poppins.variable}`}>
+    <html lang="en" className={`${poppins.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Applies the saved top card look before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: TOP_SCRIPT }} />
+      </head>
       <body>
         {children}
-        <CookieNotice />
       </body>
     </html>
   );

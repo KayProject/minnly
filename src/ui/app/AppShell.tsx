@@ -1,9 +1,12 @@
 "use client";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import gsap from "gsap";
 import Link from "next/link";
 import { Mark } from "../parts/Mark";
+import { Wordmark } from "../parts/Wordmark";
 import { Sheet } from "./Sheet";
+import { ThemeToggle } from "./ThemeToggle";
+import { PillArrow } from "../kit/PillButton";
 import { installPreview, PREVIEW } from "@/lib/preview";
 import "./app.css";
 
@@ -17,14 +20,19 @@ function Menu({ items }: { items: MenuItem[] }) {
   return (
     <>
       <button type="button" className="ap-menu" aria-label="Menu" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {/* Phosphor List, bold weight. */}
-        <svg viewBox="0 0 256 256" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z" /></svg>
+        {/* Remix Icon. */}
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z" /></svg>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Menu" hideTitle>
+        {/* Our pill buttons: the first is the main one, the rest are the neutral second style. */}
         <nav className="ap-menu-list" aria-label="Menu">
-          {items.map((m) => m.href
-            ? <Link key={m.label} href={m.href}>{m.label}</Link>
-            : <button key={m.label} type="button" onClick={() => { setOpen(false); m.onClick?.(); }}>{m.label}</button>)}
+          {items.map((m, i) => {
+            const cls = i === 0 ? "pill pill-solid" : "pill pill-solid pill-bare pill-soft";
+            const inner = <><span className="pill-text">{m.label}</span>{i === 0 && <span className="pill-chip" aria-hidden="true"><PillArrow /></span>}</>;
+            return m.href
+              ? <Link key={m.label} className={cls} href={m.href}>{inner}</Link>
+              : <button key={m.label} type="button" className={cls} onClick={() => { setOpen(false); m.onClick?.(); }}>{inner}</button>;
+          })}
         </nav>
       </Sheet>
     </>
@@ -37,10 +45,11 @@ const DEFAULT_MENU: MenuItem[] = [{ label: "Give a gift of your own", href: "/st
 export function AppHeader({ end, menu = DEFAULT_MENU }: { end?: ReactNode; menu?: MenuItem[] }) {
   return (
     <header className="ap-bar">
-      <Link className="ap-brand" href="/" aria-label="Minnly home"><Mark /><span>Minnly</span></Link>
+      <Link className="ap-brand" href="/" aria-label="Minnly home"><Mark /><Wordmark /></Link>
       <div className="ap-bar-end">
         {PREVIEW && <span className="ap-preview" title="Sample data stands in for the contract and wallets">Preview</span>}
         {end}
+        <ThemeToggle />
         <Menu items={menu} />
       </div>
     </header>
@@ -53,8 +62,8 @@ export function StepNav({ onBack, n, total, label, disabled }: { onBack?: () => 
     <div className="ap-nav">
       {onBack ? (
         <button type="button" className="ap-back" disabled={disabled} onClick={onBack} aria-label="Back">
-          {/* Phosphor CaretLeft, bold weight. */}
-          <svg viewBox="0 0 256 256" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z" /></svg>
+          {/* Remix Icon. */}
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z" /></svg>
         </button>
       ) : null}
       <div className="st-progress" role="progressbar" aria-label={label} aria-valuemin={1} aria-valuemax={total} aria-valuenow={n} aria-valuetext={`Step ${n} of ${total}`}>
@@ -83,24 +92,46 @@ function Flow({ step, children }: { step?: string; children: ReactNode }) {
  * the content centred in the middle, `actions` pinned at the bottom so buttons never move.
  * `gift` picks the picture that opens the content; `step` names the current screen.
  */
-export function AppShell({ children, end, gift = "closed", step, nav, actions, menu }: { children: ReactNode; end?: ReactNode; gift?: "closed" | "open" | "none"; wide?: boolean; step?: string; nav?: ReactNode; actions?: ReactNode; menu?: MenuItem[] }) {
+/** The title block that sits in the coloured card on top: an optional small line, the title, and a line under it. */
+export function HeroHead({ eyebrow, title, sub, headingRef }: { eyebrow?: ReactNode; title: ReactNode; sub?: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
+  return (
+    <div className="ap-head ap-hero-head">
+      {eyebrow && <p className="ap-eyebrow">{eyebrow}</p>}
+      <h1 className="ap-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
+      {sub && <div className="ap-sub">{sub}</div>}
+    </div>
+  );
+}
+
+/**
+ * Every screen is built in layers on the dark frame: a coloured card on top holds the header, the step bars
+ * and `hero` (the title, or the money); a light panel below holds the content; `actions` are pinned at the bottom
+ * of the panel, or on a dark band between the two when `band` is set. `gift` puts the gift picture at the top of
+ * the panel; `step` names the current screen so each new one rises into place.
+ */
+export function AppShell({ children, end, gift = "none", step, nav, actions, menu, hero, band = false }: { children?: ReactNode; end?: ReactNode; gift?: "closed" | "open" | "none"; wide?: boolean; step?: string; nav?: ReactNode; actions?: ReactNode; menu?: MenuItem[]; hero?: ReactNode; band?: boolean }) {
   return (
     <div className="ap">
-      <div className="ap-panel">
-        <div className="ap-top">
+      <div className="ap-panel is-layered">
+        <div className="ap-hero">
           <AppHeader end={end} menu={menu} />
           {nav}
+          {hero && <Flow step={`${step}-hero`}>{hero}</Flow>}
         </div>
-        <main className="ap-mid">
-          <div className="ap-center">
-            {gift !== "none" && (
-              <img className={`ap-gift-top is-${gift}`} src={gift === "open" ? "/gift/open-sm.webp" : "/gift/closed-sm.webp"} alt="" width={160} height={160} aria-hidden="true" />
-            )}
-            <Flow step={step}>{children}</Flow>
-          </div>
-        </main>
-        {/* Keyed by step: a fresh button per screen, so a click that changes the screen can't land on the next screen's button. */}
-        {actions && <div className="ap-dock" key={step}>{actions}</div>}
+        {band && actions && <div className="ap-band" key={step}>{actions}</div>}
+        <div className={`ap-lower${band ? " is-banded" : ""}`}>
+          <main className="ap-drawer">
+            <span className="ap-drawer-grip" aria-hidden="true" />
+            <div className="ap-drawer-in">
+              {gift !== "none" && (
+                <img className={`ap-gift-top is-${gift}`} src={gift === "open" ? "/gift/open-sm.webp" : "/gift/closed-sm.webp"} alt="" width={160} height={160} aria-hidden="true" />
+              )}
+              <Flow step={step}>{children}</Flow>
+            </div>
+          </main>
+          {/* Keyed by step: a fresh button per screen, so a click that changes the screen can't land on the next screen's button. */}
+          {!band && actions && <div className="ap-dock" key={step}>{actions}</div>}
+        </div>
       </div>
     </div>
   );
