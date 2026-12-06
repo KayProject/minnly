@@ -1,6 +1,6 @@
 import { CELO, serializeSession, signerFromPrivateKey } from "@altananetwork/sdk";
 import { encodeFunctionData, erc20Abi, formatUnits, type Address } from "viem";
-import { sendTagged } from "@/lib/chain/agent";
+import { agentAccount, sendTagged } from "@/lib/chain/agent";
 import { USDT } from "@/lib/chain/constants";
 import { altana, budgetPermissions, sendFromBudget } from "@/lib/budget/altana";
 import { sessionKeyFor } from "@/lib/budget/keys";
@@ -24,8 +24,19 @@ const wallet = await client.createWallet({ signer: admin });
 record("G2 altana", `run ${run} budget wallet ${wallet.address}`);
 // A first grant pays Altana's KeyStore registration in CELO, twice. Stop before funding if it is missing.
 const fee = await pub.readContract({ address: (CELO as unknown as { keyStoreController: Address }).keyStoreController, abi: feeAbi, functionName: "getRegistrationFeeInWei" });
-const celoHeld = BigInt(Math.round(Number((await balances(wallet.address)).CELO) * 1e18));
-if (celoHeld < fee * 2n) throw new Error(`budget wallet ${wallet.address} needs ${formatUnits(fee * 2n, 18)} CELO for registration, holds ${formatUnits(celoHeld, 18)}`);
+// An earlier run's budget wallet; never fund it again.
+if (wallet.address.toLowerCase() === "0xc4b5de283d226763a4b5616a680078c02046ec27") throw new Error("refusing the retired 5 Dec budget wallet; set a new GATE_RUN");
+const celoHeld = await pub.getBalance({ address: wallet.address });
+const celoShort = celoHeld < fee * 2n ? fee * 2n - celoHeld + fee / 50n : 0n;
+const agentNow = await balances(agentAccount().address);
+record("G2 altana", `needs ${formatUnits(fee * 2n, 18)} CELO for registration (holds ${formatUnits(celoHeld, 18)}), ${formatUnits((gift * 26n) / 10n, 6)} USDT to fund; agent holds ${agentNow.CELO} CELO, ${agentNow.USDT} USDT`);
+// GATE_CHECK=1 stops here: prints what the run needs and spends nothing.
+if (process.env.GATE_CHECK === "1") process.exit(0);
+// The agent fronts the registration CELO, as the live setup does for a new giver.
+if (celoShort > 0n) {
+  const { hash: h } = await sendTagged({ to: wallet.address, data: "0x", value: celoShort, purpose: "front-registration-celo" });
+  record("G2 altana", `fronted ${formatUnits(celoShort, 18)} CELO ${explorer(h)}`);
+}
 
 await sendTagged({ to: USDT, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [wallet.address, (gift * 26n) / 10n] }), purpose: "fund-test-budget" });
 const before = await balances(wallet.address);
