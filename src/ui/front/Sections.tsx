@@ -29,6 +29,7 @@ export function About() {
       <div className="about-top">
         <div>
           <h2 id="about-title" className="about-line">{ABOUT.line}</h2>
+          <p className="about-body">{ABOUT.body}</p>
         </div>
         <div className="about-card" aria-hidden="true" />
       </div>
@@ -41,18 +42,10 @@ export function About() {
   );
 }
 
-/** Three cards that deal themselves into a tilted stack as the section arrives. */
+/** Three cards side by side, one step each. */
 export function Steps() {
-  const ref = useMotion((el) => {
-    if (!window.matchMedia("(min-width: 900px)").matches) return;
-    const cards = el.querySelectorAll(".step-card");
-    gsap.from(cards, {
-      y: () => window.innerHeight * 0.6, rotation: 0, x: 0, stagger: 0.12, ease: "power2.out",
-      scrollTrigger: { trigger: el.querySelector(".deck"), start: "top 95%", end: "center 60%", scrub: 0.6 },
-    });
-  });
   return (
-    <section className="steps" ref={ref} aria-labelledby="steps-title">
+    <section className="steps" aria-labelledby="steps-title">
       <h2 id="steps-title" className="section-title">{STEPS.title}</h2>
       <ol className="deck">
         {STEPS.cards.map((c, i) => (

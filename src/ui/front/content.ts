@@ -1,18 +1,12 @@
 // Landing page words.
 import type { Asset } from "../parts/AssetMark";
 
-export const HERO = "The gift is theirs. So is the choice.";
-export const SUB = "Set a budget once. Minnly sends every birthday, wedding and Christmas gift on the day, and the person who gets it decides what it becomes.";
+export const HERO = "Give money as a gift, without choosing how it's spent.";
+export const SUB = "Set a budget once. Minnly sends gifts on birthdays, weddings and other special occasions. The recipient can then decide whether to keep the money, convert it or pass it on.";
 
-/** The gift day the hero phone plays, one real screen per step, with the note that pops beside it. */
-export const DAY = [
-  { screen: "home", note: "Tolu's birthday is Friday", side: "left" },
-  { screen: "write", note: "Said once, in plain words", side: "right" },
-  { screen: "check", note: "$20 set for Friday", side: "left" },
-  { screen: "open", note: "Tolu opened her gift", side: "right" },
-  { screen: "choose", note: "She picked gold", side: "left" },
-  { screen: "done", note: "0.0054 oz of gold, hers", side: "right" },
-] as const;
+/** The one screen the hero phone shows. */
+export const HERO_SCREEN = "choose";
+export const HERO_NOTE = "$20 from Mum, ready to open";
 
 export const STRIP_CAPTION = "What a Minnly gift can become";
 export const STRIP: { name: string; asset: Asset }[] = [
@@ -30,17 +24,18 @@ export const STRIP: { name: string; asset: Asset }[] = [
 ];
 
 export const ABOUT = {
-  line: "Money is the gift most people want, and the hardest one to give well. Minnly sends it on the day, with your words, and lets them choose what it turns into.",
-  note: "Unopened gifts come back to you in full after 60 days. Minnly pays the network fees.",
+  line: "Money is often what people would rather receive, but it can be difficult to give as a gift.",
+  body: "You want to give someone something useful, but you don't necessarily know what they need or which currency they'd prefer. Minnly lets you send the money and a personal message, then gives the recipient the choice of what to do with it.",
+  note: "If a gift isn't opened within 60 days, the full amount is returned to you. Minnly also covers the network fees.",
   tag: "Free while we launch",
 };
 
 export const STEPS = {
   title: "Set it once. It runs every year.",
   cards: [
-    { word: "Set it once", line: "Add money to a budget that stays yours, then cap what Minnly can send in a month.", screen: "home" },
-    { word: "On the day", line: "Tell Minnly who and when. On the day the gift goes out, with a link to send them.", screen: "check" },
-    { word: "Their choice", line: "They open the link and decide: their own currency, gold, dollars, crypto, or pass it on.", screen: "choose" },
+    { word: "Set up your budget", line: "Add money to your Minnly budget and decide how much it can send each month. You stay in control of what is sent.", screen: "home" },
+    { word: "Schedule your gifts", line: "Choose who you're sending a gift to and the date they should receive it. On the day, Minnly sends the gift and gives you a link to share with them.", screen: "check" },
+    { word: "Let them decide", line: "When they open the link, they can choose to receive the value in their local currency, gold, dollars or crypto. They can also pass the gift on to someone else.", screen: "choose" },
   ],
 } as const;
 
@@ -48,8 +43,8 @@ export const CLOSE = "Never miss a day again.";
 
 /** The wall of people and numbers that closes the page. People are illustrative: who a gift goes to, not customers. */
 export const WALL = {
-  title: "One budget. Every day that matters.",
-  line: "Birthdays, weddings, graduations and new babies, from Lagos to Jakarta to Mexico City. Minnly sends each gift on the day, and sending is free while we launch.",
+  title: "For birthdays, weddings and all the occasions you want to remember.",
+  line: "Whether you're sending a gift to someone in Lagos, Jakarta or Mexico City, Minnly helps you send it on the day, wherever they are. Sending is free while we launch.",
   columns: [
     [{ person: "Tolu", tag: "Birthday", photo: "tolu", tint: "red" }],
     [{ big: "11", small: "Ways a gift can become", tint: "red" }, { person: "Sari", tag: "Graduation", photo: "sari", tint: "ground" }],
