@@ -6,7 +6,7 @@ import Lenis from "lenis";
 import { Nav } from "./Nav";
 import { Hero } from "./Hero";
 import { Strip } from "./Strip";
-import { About, Statement, Steps, Wall } from "./Sections";
+import { About, Closing, Steps, Wall } from "./Sections";
 import { Footer } from "./Footer";
 import "./front.css";
 
@@ -32,8 +32,8 @@ export function FrontPage() {
         <Strip />
         <About />
         <Steps />
-        <Statement />
         <Wall />
+        <Closing />
       </main>
       <Footer />
     </div>

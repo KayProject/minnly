@@ -8,8 +8,10 @@ const START: Cta = { label: "Start a budget", href: "/start" };
 export const CtaContext = createContext<Cta>(START);
 export const useCta = () => useContext(CtaContext);
 
-export function StartCta({ className }: { className?: string }) {
+/** `label` replaces the giver's wording only; a gift recipient always sees their own. */
+export function StartCta({ className, label }: { className?: string; label?: string }) {
   const cta = useCta();
-  if (cta.onClick) return <PillButton className={className} onClick={cta.onClick}>{cta.label}</PillButton>;
-  return <PillLink href={cta.href ?? "/start"} className={className}>{cta.label}</PillLink>;
+  const text = cta.receiver ? cta.label : label ?? cta.label;
+  if (cta.onClick) return <PillButton className={className} onClick={cta.onClick}>{text}</PillButton>;
+  return <PillLink href={cta.href ?? "/start"} className={className}>{text}</PillLink>;
 }

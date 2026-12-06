@@ -4,7 +4,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { StartCta } from "./Cta";
 import { Phone } from "./Phone";
-import { ABOUT, CLOSE, STEPS, WALL } from "./content";
+import { ABOUT, CLOSING, STEPS, WALL } from "./content";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -60,20 +60,13 @@ export function Steps() {
   );
 }
 
-/** The agent's own block: what it does and a way to its public page. */
-export function Statement() {
-  const ref = useMotion((el) => {
-    const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: 0.6 } });
-    tl.fromTo(el.querySelector(".statement-line"), { xPercent: 0, x: () => window.innerWidth }, { xPercent: -100, x: 0, duration: 1 }, 0)
-      .fromTo(el.querySelector(".statement-flood"), { scale: 0 }, { scale: 1, duration: 0.55, ease: "power2.in" }, 0.35)
-      .to(el.querySelector(".statement-line"), { color: "#ffffff", duration: 0.05 }, 0.62);
-  });
+/** Last word before the footer: one line and the button. */
+export function Closing() {
   return (
-    <section className="statement" ref={ref} aria-label={CLOSE}>
-      <div className="statement-stage">
-        <span className="statement-flood" aria-hidden="true" />
-        <p className="statement-line">{CLOSE}</p>
-      </div>
+    <section className="closing" aria-labelledby="closing-title">
+      <h2 id="closing-title" className="section-title">{CLOSING.title}</h2>
+      <p>{CLOSING.line}</p>
+      <StartCta label={CLOSING.cta} />
     </section>
   );
 }
