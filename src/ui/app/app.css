@@ -32,7 +32,7 @@ body:has(.ap) { background: var(--frame); }
 .ap-nav .st-progress { flex: 1; }
 
 /* Sheets: rise from the bottom on phones, centred above. */
-.ap-sheet { width: min(440px, calc(100vw - 24px)); max-height: 85dvh; padding: 0; border: 0; border-radius: var(--r-card); background: var(--paper); color: var(--ink); font-family: var(--font-ui); }
+.ap-sheet { width: min(520px, calc(100vw - 24px)); max-height: 85dvh; padding: 0; border: 0; border-radius: var(--r-card); background: var(--paper); color: var(--ink); font-family: var(--font-ui); }
 .ap-sheet::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .ap-sheet[open] { animation: sheet-up var(--motion-slow) var(--ease); }
 .ap-sheet-in { position: relative; display: grid; gap: var(--s4); padding: var(--s3) var(--s6) var(--s6); }
@@ -401,3 +401,8 @@ html:not([data-top="light"]) .ap-hero .ap-theme:hover { background: rgb(255 255 
 /* Top bar on small phones: the brand never shrinks; the dev-only Preview tag gives way first. */
 .ap-brand { flex: none; }
 @media (max-width: 420px) { .ap-bar .ap-preview { display: none; } .ap-bar-end { gap: var(--s1); } }
+
+/* Menu with an intro: title, one line, then the buttons. */
+.ap-menu-line { margin: 0; padding: 0 var(--s4); text-align: center; font-size: var(--t-body); line-height: 1.5; color: var(--ink-2); }
+.ap-menu-line + .ap-menu-list { padding-top: var(--s2); }
+@media (min-width: 600px) { .ap-sheet-in { padding: var(--s4) var(--s8) var(--s8); } }

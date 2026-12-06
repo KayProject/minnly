@@ -15,7 +15,7 @@ installPreview();
 export type MenuItem = { label: string; href?: string; onClick?: () => void };
 
 /** Things the person can do from here. */
-function Menu({ items }: { items: MenuItem[] }) {
+function Menu({ items, intro }: { items: MenuItem[]; intro?: { title: string; line: string } }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -23,7 +23,8 @@ function Menu({ items }: { items: MenuItem[] }) {
         {/* Remix Icon. */}
         <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z" /></svg>
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Menu" hideTitle>
+      <Sheet open={open} onClose={() => setOpen(false)} title={intro?.title ?? "Menu"} hideTitle={!intro}>
+        {intro && <p className="ap-menu-line">{intro.line}</p>}
         {/* Our pill buttons: the first is the main one, the rest are the neutral second style. */}
         <nav className="ap-menu-list" aria-label="Menu">
           {items.map((m, i) => {
@@ -39,7 +40,9 @@ function Menu({ items }: { items: MenuItem[] }) {
   );
 }
 
-const DEFAULT_MENU: MenuItem[] = [{ label: "Give a gift of your own", href: "/start" }];
+// On gift pages the menu explains Minnly to the person who received the gift, then offers one way in.
+const DEFAULT_MENU: MenuItem[] = [{ label: "Start a budget", href: "/start" }];
+const DEFAULT_INTRO = { title: "Give a gift of your own", line: "Set a monthly budget, then send gifts like this one to the people you care about. You choose the amount, they choose what it becomes." };
 
 /** The mark and name on the left; `end` and the menu on the right. */
 export function AppHeader({ end, menu = DEFAULT_MENU }: { end?: ReactNode; menu?: MenuItem[] }) {
@@ -50,7 +53,7 @@ export function AppHeader({ end, menu = DEFAULT_MENU }: { end?: ReactNode; menu?
         {PREVIEW && <span className="ap-preview" title="Sample data stands in for the contract and wallets">Preview</span>}
         {end}
         <ThemeToggle />
-        <Menu items={menu} />
+        <Menu items={menu} intro={menu === DEFAULT_MENU ? DEFAULT_INTRO : undefined} />
       </div>
     </header>
   );
