@@ -1,4 +1,9 @@
+# Files the CLI must never upload: secrets, local work and build output.
 .env
 .env.*
 !.env.example
 workbench/
+node_modules/
+.next/
+coverage/
+*.tsbuildinfo
