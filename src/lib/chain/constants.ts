@@ -33,7 +33,7 @@ export type Corridor = keyof typeof CORRIDORS;
 export const SWAP_TOKENS = {
   XAUT0: { address: XAUT0, decimals: 6, fees: [3000] },
   USDC: { address: USDC, decimals: 6, fees: [100, 500] },
-  CELO: { address: CELO_TOKEN, decimals: 18, fees: [500, 3000] },
+  CELO: { address: CELO_TOKEN, decimals: 18, fees: [100, 500, 3000] },
 } as const;
 export type SwapToken = keyof typeof SWAP_TOKENS;
 
