@@ -12,7 +12,7 @@ export async function home(giverId: string) {
   const [spent] = await sql`
     select coalesce(sum(amount_units),0)::text as s from gifts
     where giver_id = ${giverId} and create_tx is not null and created_at >= date_trunc('month', now())`;
-  const people = await sql`select id, name, note, from_name from people where giver_id = ${giverId} order by name`;
+  const people = await sql`select id, name, note, from_name, email, whatsapp from people where giver_id = ${giverId} order by name`;
   const occasions = await sql`
     select o.id, o.kind, o.month, o.day, o.amount_units::text, o.message, p.name as person
     from occasions o join people p on p.id = o.person_id where o.giver_id = ${giverId} and o.active order by o.month, o.day`;

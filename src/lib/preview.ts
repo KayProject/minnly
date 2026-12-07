@@ -12,7 +12,7 @@ const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 type Gift = { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: null; route: string | null; token: string | null };
 const state = {
-  people: [{ id: "p1", name: "Tolu", from_name: "Mum" as string | null }, { id: "p2", name: "Chidi", from_name: "Aunty Ngozi" as string | null }, { id: "p3", name: "Ada", from_name: null as string | null }],
+  people: [{ id: "p1", name: "Tolu", from_name: "Mum" as string | null, email: "tolu@example.com" as string | null, whatsapp: "2348012345678" as string | null }, { id: "p2", name: "Chidi", from_name: "Aunty Ngozi" as string | null, email: null as string | null, whatsapp: null as string | null }, { id: "p3", name: "Ada", from_name: null as string | null, email: null as string | null, whatsapp: null as string | null }],
   occasions: [{ id: "o1", kind: "birthday", month: 3, day: 14, amount_units: "20000000", message: "Happy birthday, Tolu.", person: "Tolu" }],
   gifts: [
     { id: "a", person: "Tolu", amount_units: "20000000", message: "Happy birthday, Tolu.", status: "waiting", due_at: iso(0), failure: null, route: null, token: null },
@@ -66,7 +66,7 @@ async function answer(path: string, method: string, body: string | null): Promis
   if (path === "/api/auth/challenge") return ok({ challenge: "preview" });
   if (path === "/api/auth/passkey") return await wait(600), remember(true), (state.signedOut = false), ok({ ok: true });
   if (path === "/api/people" && method === "POST") {
-    const p = { id: "p" + (state.people.length + 1), name: String(data.name), from_name: data.fromName ? String(data.fromName) : null };
+    const p = { id: "p" + (state.people.length + 1), name: String(data.name), from_name: data.fromName ? String(data.fromName) : null, email: null as string | null, whatsapp: null as string | null };
     state.people.push(p);
     return ok(p);
   }
@@ -81,6 +81,8 @@ async function answer(path: string, method: string, body: string | null): Promis
   if (path === "/api/gifts" && method === "POST") {
     const who = state.people.find((p) => p.id === data.personId);
     if (who && data.fromName) who.from_name = String(data.fromName);
+    if (who && data.email !== undefined) who.email = data.email ? String(data.email) : null;
+    if (who && data.whatsapp !== undefined) who.whatsapp = data.whatsapp ? String(data.whatsapp) : null;
     const person = who?.name ?? "";
     const g: Gift = { id: "g" + Date.now(), person, amount_units: units(data.amount), message: data.message ?? null, status: "scheduled", due_at: new Date(data.dueDate).toISOString(), failure: null, route: null, token: null };
     state.gifts.unshift(g);
@@ -91,7 +93,8 @@ async function answer(path: string, method: string, body: string | null): Promis
     await wait(900);
     const g = state.gifts.find((x) => x.id === send[1]);
     if (g) { g.status = "waiting"; g.due_at = iso(0); state.spent += Number(g.amount_units); }
-    return ok({ status: "waiting", link: location.origin + DEMO_LINK });
+    const emailed = Boolean(state.people.find((p) => p.name === g?.person)?.email);
+    return ok({ status: "waiting", link: location.origin + DEMO_LINK, emailed });
   }
   if (/^\/api\/gifts\/.+\/link$/.test(path)) return ok({ link: location.origin + DEMO_LINK });
   if (/^\/api\/claim\/0x[a-f0-9]+$/.test(path) && method === "POST") return await wait(1200), ok({ txs: ["0x" + "ab".repeat(32)] });

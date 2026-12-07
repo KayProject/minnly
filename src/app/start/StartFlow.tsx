@@ -61,6 +61,8 @@ const ERRORS: Record<string, string> = {
   not_a_new_wallet: "This Minnly address has been used before. Reload the page and start again.",
   setup_fee_unpaid: "Your budget is set but the setup fee hasn't gone through. Hold the button again to finish.",
   wrong_passkey: "That passkey opens a different Minnly address. Pick the passkey you set up with before.",
+  passkey_unreadable: "We couldn't read that passkey. Try again, and pick the same passkey both times if your phone asks twice.",
+  not_a_minnly_passkey: "That passkey isn't from Minnly. Pick the one named Minnly gifting budget.",
   fee_front_failed: "We couldn't start your setup just now. Nothing was taken. Try again in a minute.",
   no_celo_price: "We couldn't start your setup just now. Nothing was taken. Try again in a minute.",
 };

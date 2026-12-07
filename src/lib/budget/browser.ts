@@ -4,6 +4,7 @@ import { ATTRIBUTION_TAG, USDT } from "../chain/constants";
 import { encodeFunctionData, erc20Abi, type Address, type Hex } from "viem";
 import { publicKeyToAddress } from "viem/accounts";
 import { PREVIEW, previewWallet } from "../preview";
+import { recoverUnfinishedWallet, rememberPasskey } from "./recover";
 
 export const altanaBrowser = () => createClient({ chains: [CELO], appCode: ATTRIBUTION_TAG });
 
@@ -21,12 +22,22 @@ function publicSigner(publicKey: Hex): Signer {
 
 export async function createBudgetWallet() {
   if (PREVIEW) return previewWallet() as ReturnType<ReturnType<typeof altanaBrowser>["createPasskeyWallet"]>;
-  return altanaBrowser().createPasskeyWallet({ name: "Minnly gifting budget" });
+  const w = await altanaBrowser().createPasskeyWallet({ name: "Minnly gifting budget" });
+  rememberPasskey(w.address, (w.signer as { publicKey: string }).publicKey);
+  return w;
 }
 
-export async function recoverBudgetWallet() {
-  if (PREVIEW) return previewWallet() as ReturnType<ReturnType<typeof altanaBrowser>["recoverFromPasskey"]>;
-  return altanaBrowser().recoverFromPasskey();
+type Recovered = Awaited<ReturnType<ReturnType<typeof altanaBrowser>["recoverFromPasskey"]>>;
+
+/** Opens the wallet a passkey belongs to, including one whose setup never reached its first transaction. */
+export async function recoverBudgetWallet(): Promise<Recovered> {
+  if (PREVIEW) return previewWallet() as Promise<Recovered>;
+  try {
+    return await altanaBrowser().recoverFromPasskey();
+  } catch (e) {
+    if (!/no keys registered/i.test((e as Error)?.message ?? "")) throw e;
+    return (await recoverUnfinishedWallet()) as unknown as Recovered;
+  }
 }
 
 type Wallet = Awaited<ReturnType<typeof createBudgetWallet>>;
@@ -108,7 +119,7 @@ export async function signInWithPasskey() {
 }
 
 const SIGNIN_ERRORS: Record<string, string> = {
-  no_budget: "This passkey has no Minnly budget yet. Start a budget to set one up.",
+  no_budget: "This passkey's setup isn't finished yet. Tap Start a budget, then I've set up before, to pick up where you left off.",
   not_your_passkey: "This passkey doesn't open a Minnly budget. Try another one.",
   not_a_minnly_passkey: "That passkey isn't from Minnly. Pick the one named Minnly gifting budget.",
   challenge_expired: "That took too long. Press Sign in again.",

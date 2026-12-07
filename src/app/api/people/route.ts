@@ -4,7 +4,7 @@ import { body, json, route } from "@/lib/server/http";
 
 export const GET = route(async () => {
   const g = await requireGiver();
-  return json(await db()`select id, name, note, from_name from people where giver_id = ${g.id} order by name`);
+  return json(await db()`select id, name, note, from_name, email, whatsapp from people where giver_id = ${g.id} order by name`);
 });
 
 export const POST = route(async (req: Request) => {

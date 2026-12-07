@@ -163,3 +163,30 @@ create table if not exists setup_fees (
   paid_at timestamptz
 );
 alter table budgets add column if not exists paused_at timestamptz;
+
+-- The address a gift is emailed to on its day. Optional; without it the giver shares the link.
+alter table people add column if not exists email text check (char_length(email) <= 254);
+
+-- One row per gift per channel: claims the send so a gift is delivered once, and keeps the outcome.
+create table if not exists deliveries (
+  gift_id uuid not null references gifts(id),
+  channel text not null check (channel in ('email','whatsapp')),
+  status text not null check (status in ('sending','sent','failed')),
+  tries int not null default 1,
+  provider_id text,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (gift_id, channel)
+);
+
+-- The WhatsApp number a gift is sent to on its day, digits only in international form.
+alter table people add column if not exists whatsapp text check (whatsapp ~ '^[1-9][0-9]{7,14}$');
+alter table deliveries drop constraint if exists deliveries_channel_check;
+alter table deliveries add constraint deliveries_channel_check check (channel in ('email','whatsapp'));
+
+-- Addresses that asked Minnly to stop emailing, as keyed hashes; the address itself is not kept here.
+create table if not exists mail_stops (
+  stop_key text primary key,
+  created_at timestamptz not null default now()
+);

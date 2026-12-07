@@ -23,7 +23,7 @@ import type { Parsed } from "@/lib/gifts/parse";
 type Home = {
   giver: { name: string; wallet: string; balanceUnits: string | null };
   budget: { capUnits: string; spentUnits: string; expiresAt: string; revokedAt: string | null; pausedAt: string | null; session: SerializedSession } | null;
-  people: { id: string; name: string; from_name: string | null }[];
+  people: { id: string; name: string; from_name: string | null; email: string | null; whatsapp: string | null }[];
   occasions: { id: string; kind: string; month: number; day: number; amount_units: string; message: string | null; person: string }[];
   gifts: { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: string | null; route: string | null; token: string | null }[];
   week: { sent: number; claimed: number; passed: number; returned: number };
@@ -52,6 +52,8 @@ const errText: Record<string, string> = {
   too_many_requests: "Too many tries in a short time. Wait a few minutes.",
   bad_origin: "Reload the page and try again.",
   no_from: "Add the name they know you by.",
+  bad_email: "Check their email address.",
+  bad_whatsapp: "Check their WhatsApp number. Include the country code, like +234.",
   nothing_heard: "Nothing was heard. Hold the button and speak a little louder.",
   no_audio: "Nothing was recorded. Hold the button while you speak.",
   too_long: "That was too long. Keep it under a minute.",
@@ -62,7 +64,7 @@ export function GiverHome() {
   const [home, setHome] = useState<Home | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [ask, setAsk] = useState("");
-  const [draft, setDraft] = useState<(Parsed & { personId: string; newName: string; fromName: string }) | null>(null);
+  const [draft, setDraft] = useState<(Parsed & { personId: string; newName: string; fromName: string; email: string; whatsapp: string }) | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [view, setView] = useState<"home" | "write" | "amount" | "check" | "result" | "add">("home");
@@ -165,7 +167,7 @@ export function GiverHome() {
 
   function toDraft(p: Parsed) {
     const match = home!.people.find((x) => x.name.toLowerCase() === (p.person ?? "").toLowerCase());
-    setDraft({ ...p, personId: match?.id ?? (p.person ? NEW : ""), newName: match ? "" : p.person ?? "", fromName: match?.from_name ?? "" });
+    setDraft({ ...p, personId: match?.id ?? (p.person ? NEW : ""), newName: match ? "" : p.person ?? "", fromName: match?.from_name ?? "", email: match?.email ?? "", whatsapp: match?.whatsapp ?? "" });
     setView("check");
   }
 
@@ -213,7 +215,7 @@ export function GiverHome() {
       if (draft.repeat === "yearly") {
         await api("/api/occasions", { method: "POST", body: JSON.stringify({ personId, kind: draft.occasion ?? "occasion", date: draft.date, amount: draft.amount, message: draft.message }) });
       }
-      const g = await api<{ id: string; due_at: string }>("/api/gifts", { method: "POST", body: JSON.stringify({ personId, amount: draft.amount, dueDate: draft.date, message: draft.message, fromName: draft.fromName }) });
+      const g = await api<{ id: string; due_at: string }>("/api/gifts", { method: "POST", body: JSON.stringify({ personId, amount: draft.amount, dueDate: draft.date, message: draft.message, fromName: draft.fromName, email: draft.email.trim() || null, whatsapp: draft.whatsapp.trim() || null }) });
       const who = nameOf(draft.personId, draft.newName);
       const amt = draft.amount;
       const yearly = draft.repeat === "yearly";
@@ -233,8 +235,8 @@ export function GiverHome() {
     setBusy(id);
     setMsg(null);
     try {
-      const r = await api<{ status: string; link?: string; failure?: string }>(`/api/gifts/${id}/send`, { method: "POST" });
-      if (r.link) showResult({ tone: "ok", amount: amt, title: `Sent to ${who}`, body: `Share the link with ${who} in a private message. Only someone with the link can open it.`, giftId: id });
+      const r = await api<{ status: string; link?: string; failure?: string; emailed?: boolean }>(`/api/gifts/${id}/send`, { method: "POST" });
+      if (r.link) showResult({ tone: "ok", amount: amt, title: `Sent to ${who}`, body: r.emailed ? `Minnly emailed ${who} the link. You can share it too.` : `Share the link with ${who} in a private message. Only someone with the link can open it.`, giftId: id });
       else showResult({ tone: "bad", amount: amt, title: "Not sent", body: `${errText[r.failure ?? ""] ?? "Try again in a minute."} Your money hasn't moved.` });
       await load();
     } catch (e) {
@@ -306,7 +308,7 @@ export function GiverHome() {
     { label: "Your budget", onClick: () => setSheet("budget") },
     { label: "Sign out", onClick: async () => { await fetch("/api/auth/signout", { method: "POST" }); location.href = "/"; } },
   ];
-  const choosePerson = (v: string) => setDraft({ ...draft!, personId: v, fromName: home.people.find((p) => p.id === v)?.from_name ?? draft!.fromName });
+  const choosePerson = (v: string) => { const p = home.people.find((x) => x.id === v); setDraft({ ...draft!, personId: v, fromName: p?.from_name ?? draft!.fromName, email: p?.email ?? "", whatsapp: p?.whatsapp ?? "" }); };
   const ini = (name: string) => <span className="hm-ini" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
   const usd = (u: string) => formatUsd(BigInt(u)).replace(/\.00$/, "");
 
@@ -419,7 +421,7 @@ export function GiverHome() {
     const go = () => {
       const today = new Date();
       const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      setDraft({ person: picked.name, amount: String(n), date: iso, message: null, occasion: null, repeat: "once", unknown: [], personId: picked.id, newName: "", fromName: picked.from_name ?? "" });
+      setDraft({ person: picked.name, amount: String(n), date: iso, message: null, occasion: null, repeat: "once", unknown: [], personId: picked.id, newName: "", fromName: picked.from_name ?? "", email: picked.email ?? "", whatsapp: picked.whatsapp ?? "" });
       setView("check");
     };
     const leftText = `$${formatUsd(left > 0n ? left : 0n)}`;
@@ -481,6 +483,13 @@ export function GiverHome() {
           <div className="hm-pair is-even">
             <label className="ap-group"><span className="ap-label">They know you as</span><input className="ap-input" required maxLength={40} placeholder="Mum, Uncle Seun" value={draft.fromName} onChange={(e) => setDraft({ ...draft, fromName: e.target.value })} /></label>
             <label className="ap-group"><span className="ap-label">Day</span><input className="ap-input" type="date" required value={draft.date ?? ""} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></label>
+          </div>
+          <div className="ap-group">
+            <label className="ap-label" htmlFor="their-email">Their email</label>
+            <input id="their-email" className="ap-input" type="email" inputMode="email" autoComplete="off" required maxLength={254} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+            <label className="ap-label" htmlFor="their-wa">Their WhatsApp number</label>
+            <input id="their-wa" className="ap-input" type="tel" inputMode="tel" autoComplete="off" required maxLength={20} placeholder="+234 801 234 5678" value={draft.whatsapp} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })} />
+            <p className="ap-hint">Minnly sends them the gift on the day, not before.</p>
           </div>
           <label className="ap-group"><span className="ap-label">Message</span><textarea className="ap-input hm-msg" maxLength={280} value={draft.message ?? ""} onChange={(e) => setDraft({ ...draft, message: e.target.value })} /></label>
           <label className="ap-check">

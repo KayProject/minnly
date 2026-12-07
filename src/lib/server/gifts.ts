@@ -11,6 +11,10 @@ import { giftsAbi } from "../gifts/abi";
 import { giftLink, newClaimKey } from "../gifts/claimKey";
 import { HttpError } from "./auth";
 import { open, seal } from "./secret";
+import { deliverGift } from "./deliver";
+
+/** Sends the link by email and WhatsApp; true if the email went. A failed send never fails the gift. */
+const emailed = async (giftId: string) => (await deliverGift(giftId)).email === "sent";
 
 export function giftsContract(): Address {
   const a = process.env.GIFTS_CONTRACT;
@@ -29,9 +33,11 @@ export async function event(giftId: string | null, kind: string, detail: object 
   await db()`insert into events (gift_id, kind, detail) values (${giftId}, ${kind}, ${db().json(detail as never)})`;
 }
 
-/** Schedules a gift for a person on the giver's list. Nothing moves until it is due. */
-/** Schedules a gift. `fromName` is the name this person knows the giver by; it is kept on the person for next time. */
-export async function scheduleGift(giverId: string, personId: string, amountUnits: bigint, dueAt: Date, message: string | null, occasionId: string | null = null, fromName?: string) {
+/**
+ * Schedules a gift; nothing moves until it is due. `fromName`, `email` and `whatsapp` are kept on the person
+ * for next time (`null` clears one, `undefined` leaves it).
+ */
+export async function scheduleGift(giverId: string, personId: string, amountUnits: bigint, dueAt: Date, message: string | null, occasionId: string | null = null, fromName?: string, email?: string | null, whatsapp?: string | null) {
   const [person] = await db()`select id, from_name from people where id = ${personId} and giver_id = ${giverId}`;
   if (!person) throw new HttpError(400, "not_on_list");
   const from = String(fromName ?? "").trim().slice(0, 40) || person.from_name;
@@ -47,6 +53,8 @@ export async function scheduleGift(giverId: string, personId: string, amountUnit
     values (${giverId}, ${personId}, ${occasionId}, ${amountUnits.toString()}, ${message}, ${dueAt}, ${from})
     returning id, status, due_at`;
   if (from !== person.from_name) await db()`update people set from_name = ${from} where id = ${personId}`;
+  if (email !== undefined) await db()`update people set email = ${email} where id = ${personId}`;
+  if (whatsapp !== undefined) await db()`update people set whatsapp = ${whatsapp} where id = ${personId}`;
   await event(g.id, "scheduled", { dueAt });
   return g;
 }
@@ -72,7 +80,7 @@ async function spentThisMonth(giverId: string): Promise<bigint> {
  * a crash leaves it there, and the next run checks the chain before trying again, so a gift is
  * never sent twice.
  */
-export async function sendGift(giftId: string): Promise<{ status: string; link?: string; tx?: string; failure?: string }> {
+export async function sendGift(giftId: string): Promise<{ status: string; link?: string; tx?: string; failure?: string; emailed?: boolean }> {
   const contract = giftsContract();
   const claimed = await db().begin(async (tx) => {
     const [g] = await tx`
@@ -100,7 +108,7 @@ export async function sendGift(giftId: string): Promise<{ status: string; link?:
   const onchain = (await agentReader("send").readContract({ address: contract, abi: giftsAbi, functionName: "gifts", args: [g.chain_id as Hex] })) as readonly unknown[];
   if (Number(onchain[4]) !== 0) {
     await db()`update gifts set status = 'waiting', expires_at = to_timestamp(${Number(onchain[3])}) where id = ${giftId}`;
-    return { status: "waiting", link: giftLink(origin(), g.chain_id, open(g.secret_enc) as Hex) };
+    return { status: "waiting", link: giftLink(origin(), g.chain_id, open(g.secret_enc) as Hex), emailed: await emailed(giftId) };
   }
 
   const fail = async (failure: string) => {
@@ -122,7 +130,7 @@ export async function sendGift(giftId: string): Promise<{ status: string; link?:
   if (r.status !== "CONFIRMED" || !r.hash) return fail(`onchain_${r.code ?? r.status}`);
   await db()`update gifts set status = 'waiting', create_tx = ${r.hash}, expires_at = to_timestamp(${expiresAt}) where id = ${giftId}`;
   await event(giftId, "sent", { tx: r.hash });
-  return { status: "waiting", tx: r.hash, link: giftLink(origin(), g.chain_id, open(g.secret_enc) as Hex) };
+  return { status: "waiting", tx: r.hash, link: giftLink(origin(), g.chain_id, open(g.secret_enc) as Hex), emailed: await emailed(giftId) };
 }
 
 /** Sends every gift whose day has come. */
