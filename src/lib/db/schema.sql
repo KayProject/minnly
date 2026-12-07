@@ -162,3 +162,4 @@ create table if not exists setup_fees (
   created_at timestamptz not null default now(),
   paid_at timestamptz
 );
+alter table budgets add column if not exists paused_at timestamptz;

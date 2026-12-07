@@ -56,7 +56,7 @@ async function AgentBody() {
       </div>
       <Details label="What the agent can and can't do" title="What the agent can and can't do">
         <ul className="doc-sheet-list">
-          <li>It can create a gift from a giver&apos;s budget, up to their monthly limit and before their end date. Celo enforces both.</li>
+          <li>It can create a gift from a giver&apos;s budget, up to their monthly limit. Celo enforces it.</li>
           <li>It can&apos;t move a gift once created. Only the person holding the link can claim it, or it goes back to the giver after 60 days.</li>
           <li>It pays the network fee on claims and returns, so recipients never need CELO.</li>
           <li>For local currency, it converts on Textile FX and passes the result straight to the recipient in the same flow.</li>

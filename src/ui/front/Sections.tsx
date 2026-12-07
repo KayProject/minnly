@@ -34,7 +34,6 @@ export function About() {
         <div className="about-card" aria-hidden="true" />
       </div>
       <div className="about-foot">
-        <p className="about-tag">{ABOUT.tag}</p>
         <p className="about-note">{ABOUT.note}</p>
         <StartCta />
       </div>

@@ -92,7 +92,6 @@
 .about-body { margin: var(--s6) 0 0; max-width: 52ch; font-size: var(--t-cap1); line-height: 1.55; color: var(--on-dark-2); text-wrap: pretty; }
 .about-card { width: clamp(200px, 22vw, 320px); aspect-ratio: 3 / 2; border-radius: var(--r-field); background: var(--red) url("/landing/mat-card.webp") center / cover no-repeat; }
 .about-foot { justify-self: end; max-width: 26rem; display: grid; gap: var(--s4); justify-items: start; --pill-bg: var(--ground); --pill-fg: var(--ink); }
-.about-tag { margin: 0; display: inline-flex; padding: var(--s1) var(--s3); border-radius: var(--r-control); background: var(--red); color: var(--white); font-size: var(--t-foot); font-weight: 600; }
 .about-note { margin: 0; font-size: var(--t-cap2); line-height: 1.55; color: var(--on-dark-2); }
 @media (max-width: 720px) {
   .about { padding: var(--s16) var(--s4); gap: var(--s12); }

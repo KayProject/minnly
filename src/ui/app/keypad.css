@@ -1,0 +1,16 @@
+/* The amount keypad: the big figure on top and the twelve keys under it. */
+.kp-hero { display: grid; justify-items: center; gap: var(--s3); padding-top: var(--s2); text-align: center; }
+.kp-to { display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s4) 0 4px; border-radius: var(--r-control); background: var(--wash); font-size: var(--t-cap2); font-weight: 600; }
+.kp-to .hm-ini { width: 32px; height: 32px; font-size: var(--t-foot); background: var(--night); color: var(--white); }
+.kp-amt { margin: 0; display: flex; align-items: baseline; justify-content: center; min-height: 4.75rem; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kp-amt span { font-size: 2.25rem; color: var(--ink-2); }
+.kp-amt b { font-size: clamp(3.5rem, 17vw, 4.75rem); font-weight: 800; animation: kp-in 260ms var(--ease) both; }
+.kp-amt small { font-size: 2rem; color: var(--ink-2); }
+.kp-left { margin: 0; font-size: var(--t-foot); color: var(--quiet); }
+.kp-left.is-over { color: var(--red-text); font-weight: 600; }
+.kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+.kp-key { display: grid; place-items: center; min-height: 60px; border: 0; border-radius: 20px; background: var(--white); color: var(--ink); font: inherit; font-family: var(--font-display); font-size: var(--t-title3); font-weight: 600; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform var(--motion-fast) ease, background-color var(--motion-base) ease; }
+.kp-key:hover { background: var(--paper); }
+.kp-key:active { transform: scale(0.95); background: var(--line); }
+@keyframes kp-in { from { opacity: 0.15; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .kp-amt b { animation: none; } }

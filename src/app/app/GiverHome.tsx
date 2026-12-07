@@ -7,12 +7,14 @@ import { PillButton } from "@/ui/kit/PillButton";
 import { previewAt } from "@/lib/preview";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
 import { AppShell, HeroHead, StepNav } from "@/ui/app/AppShell";
-import { Details, Sheet } from "@/ui/app/Sheet";
+import { Sheet } from "@/ui/app/Sheet";
 import { HoldToSpeak } from "@/ui/app/HoldToSpeak";
 import { Loading } from "@/ui/app/Loading";
 import { HoldButton } from "@/ui/kit/HoldButton";
 import { Alert, ToneBadge, useToast, type Tone } from "@/ui/app/Status";
 import { Outcome, type OutcomeTone } from "@/ui/app/Outcome";
+import { Keypad, KeypadAmount, pressKey } from "@/ui/app/Keypad";
+import { AddMoney } from "@/ui/app/AddMoney";
 import "./home.css";
 import { recoverBudgetWallet, revokeBudget, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
 import { formatUsd } from "@/lib/gifts/split";
@@ -20,7 +22,7 @@ import type { Parsed } from "@/lib/gifts/parse";
 
 type Home = {
   giver: { name: string; wallet: string; balanceUnits: string | null };
-  budget: { capUnits: string; spentUnits: string; expiresAt: string; revokedAt: string | null; session: SerializedSession } | null;
+  budget: { capUnits: string; spentUnits: string; expiresAt: string; revokedAt: string | null; pausedAt: string | null; session: SerializedSession } | null;
   people: { id: string; name: string; from_name: string | null }[];
   occasions: { id: string; kind: string; month: number; day: number; amount_units: string; message: string | null; person: string }[];
   gifts: { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: string | null; route: string | null; token: string | null }[];
@@ -63,11 +65,11 @@ export function GiverHome() {
   const [draft, setDraft] = useState<(Parsed & { personId: string; newName: string; fromName: string }) | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "write" | "amount" | "check" | "result">("home");
+  const [view, setView] = useState<"home" | "write" | "amount" | "check" | "result" | "add">("home");
   // Picking a face: who it goes to, and the amount typed on the keypad so far.
   const [pick, setPick] = useState<string | null>(null);
   const [keys, setKeys] = useState("");
-  const [sheet, setSheet] = useState<"gifts" | "budget" | "add" | "updates" | null>(null);
+  const [sheet, setSheet] = useState<"gifts" | "budget" | "updates" | null>(null);
   const [alert, setAlert] = useState<{ kind: "send"; gift: Home["gifts"][number] } | { kind: "off" } | { kind: "remove"; id: string; label: string } | null>(null);
   const [result, setResult] = useState<{ tone: OutcomeTone; title: string; body: string; amount?: string; giftId?: string; retry?: boolean } | null>(null);
   const [seen, setSeen] = useState<string[] | null>(null);
@@ -109,14 +111,15 @@ export function GiverHome() {
     queueMicrotask(() => {
       if (at === "write") setView("write");
       else if (at === "amount") { setPick(home.people[0]?.id ?? null); setKeys("15"); setView("amount"); }
-      else if (at === "gifts" || at === "budget" || at === "add" || at === "updates") setSheet(at);
+      else if (at === "gifts" || at === "budget" || at === "updates") setSheet(at);
+      else if (at === "add") setView("add");
       else if (at === "empty") setHome({ ...home, gifts: [], week: { sent: 0, claimed: 0, passed: 0, returned: 0 } });
       else if (at === "alert-send") setAlert({ kind: "send", gift: home.gifts.find((g) => g.status === "scheduled") ?? home.gifts[0] });
       else if (at === "alert-off") setAlert({ kind: "off" });
       else if (at === "saved") { setResult({ tone: "ok", amount: "15", title: "Saved for Chidi", body: "Minnly sends it on Tuesday 9 December. You'll see it under Updates when they open it." }); setView("result"); }
       else if (at === "sent") { setResult({ tone: "ok", amount: "20", title: "Sent to Tolu", body: "Share the link with Tolu in a private message. Only someone with the link can open it.", giftId: "a" }); setView("result"); }
       else if (at === "failed") { setResult({ tone: "bad", amount: "15", title: "Not sent", body: "Something went wrong on our side. Your money hasn't moved. Try again in a minute." }); setView("result"); }
-      else if (at === "off") { setResult({ tone: "done", title: "Minnly is off", body: "No more gifts will go out from your budget. Your money stays in your wallet." }); setView("result"); }
+      else if (at === "off") { setResult({ tone: "done", title: "Minnly is off", body: "Minnly's key is cancelled, so no gifts can go out. Your money stays in your wallet." }); setView("result"); }
       else if (at === "check") {
         const text = "Send Chidi $15 on Saturday for his new job";
         setAsk(text);
@@ -255,6 +258,22 @@ export function GiverHome() {
     await share(link);
   }
 
+  /** Pausing holds gifts in Minnly; nothing is signed, so it is free both ways. */
+  async function setPaused(paused: boolean) {
+    setBusy("pause");
+    try {
+      await api("/api/budget/pause", { method: "POST", body: JSON.stringify({ paused }) });
+      setSheet(null);
+      setAlert(null);
+      toast(paused ? "Minnly is paused. Your gifts wait until you turn it back on." : "Minnly is back on.");
+      await load();
+    } catch {
+      toast("That didn't go through. Try again in a minute.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function switchOff() {
     if (!b) return;
     setBusy("revoke");
@@ -266,11 +285,14 @@ export function GiverHome() {
       await api("/api/budget/revoked", { method: "POST", body: JSON.stringify({ tx }) });
       setAlert(null);
       setSheet(null);
-      showResult({ tone: "done", title: "Minnly is off", body: "No more gifts will go out from your budget. Your money stays in your wallet." });
+      showResult({ tone: "done", title: "Minnly is off", body: "Minnly's key is cancelled, so no gifts can go out. Your money stays in your wallet." });
       await load();
     } catch (e) {
       const m = (e as Error & { name?: string });
-      setMsg(m.message === "other_wallet" ? "That passkey opens a different wallet. Use the one you set Minnly up with." : m.name === "NotAllowedError" ? "Cancelled. Minnly is still on." : "Minnly is still on. Try again in a minute.");
+      setMsg(m.message === "other_wallet" ? "That passkey opens a different wallet. Use the one you set Minnly up with."
+        : m.name === "NotAllowedError" ? "Cancelled. Minnly is still on."
+        : m.message === "revoke_failed" || m.message === "revoke_not_onchain" ? "It didn't go through on Celo, so Minnly is still on. Try again in a minute."
+        : "Minnly is still on. Try again in a minute.");
     } finally {
       setBusy(null);
     }
@@ -280,15 +302,11 @@ export function GiverHome() {
   const date = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(d).toLocaleDateString(undefined, opts);
   const balance = home.giver.balanceUnits ? formatUsd(BigInt(home.giver.balanceUnits)) : "0.00";
   const menu = [
-    { label: "Add money", onClick: () => setSheet("add") },
+    { label: "Add money", onClick: () => setView("add") },
     { label: "Your budget", onClick: () => setSheet("budget") },
     { label: "Sign out", onClick: async () => { await fetch("/api/auth/signout", { method: "POST" }); location.href = "/"; } },
   ];
   const choosePerson = (v: string) => setDraft({ ...draft!, personId: v, fromName: home.people.find((p) => p.id === v)?.from_name ?? draft!.fromName });
-  async function copyAddress() {
-    await navigator.clipboard.writeText(home!.giver.wallet);
-    toast("Address copied");
-  }
   const ini = (name: string) => <span className="hm-ini" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
   const usd = (u: string) => formatUsd(BigInt(u)).replace(/\.00$/, "");
 
@@ -304,7 +322,7 @@ export function GiverHome() {
         </span>
         <span className="hm-card-v">${usd(g.amount_units)}</span>
       </div>
-      {g.status === "scheduled" && !b?.revokedAt && <div className="hm-card-act"><button type="button" onClick={() => { setSheet(null); setAlert({ kind: "send", gift: g }); }}>Send now</button></div>}
+      {g.status === "scheduled" && !b?.revokedAt && !b?.pausedAt && <div className="hm-card-act"><button type="button" onClick={() => { setSheet(null); setAlert({ kind: "send", gift: g }); }}>Send now</button></div>}
       {g.status === "waiting" && <div className="hm-card-act"><button type="button" className="is-main" onClick={() => copyLink(g.id)}>Share link</button></div>}
     </li>
   );
@@ -349,14 +367,17 @@ export function GiverHome() {
         )}>
         <p>It goes out straight away instead of on the day you picked. You&apos;ll get a link to share with them.</p>
       </Alert>
-      <Alert open={alert?.kind === "off"} busy={busy === "revoke"} onClose={() => { setAlert(null); setMsg(null); }} tone="off" title="Switch Minnly off?"
+      <Alert open={alert?.kind === "off"} busy={busy === "revoke"} onClose={() => { setAlert(null); setMsg(null); }} tone="off" title="Turn Minnly off completely?"
         actions={
           <>
-            <HoldButton busy={busy === "revoke"} busyLabel="Confirm on your phone" onConfirm={switchOff}>Hold to switch off</HoldButton>
-            <PillButton chip={false} className="pill-soft" disabled={busy === "revoke"} onClick={() => { setAlert(null); setMsg(null); }}>Keep it on</PillButton>
+            <HoldButton busy={busy === "revoke"} busyLabel="Confirm on your phone" onConfirm={switchOff}>Hold to turn off</HoldButton>
+            {b && !b.pausedAt
+              ? <PillButton chip={false} className="pill-soft" disabled={busy !== null} onClick={() => setPaused(true)}>Pause instead</PillButton>
+              : <PillButton chip={false} className="pill-soft" disabled={busy === "revoke"} onClick={() => { setAlert(null); setMsg(null); }}>Keep it as it is</PillButton>}
           </>
         }>
-        <p>Minnly stops sending gifts, including the ones you&apos;ve scheduled. Your money stays in your wallet, and you can set it up again any time.</p>
+        <p>This cancels Minnly&apos;s key on Celo and the gifts you&apos;ve scheduled. Your money stays in your wallet.</p>
+        <p><b>Turning Minnly back on later costs $0.50</b> for a new key. Pausing costs nothing and keeps your gifts.</p>
         {msg && <p className="ap-error" role="alert">{msg}</p>}
       </Alert>
       <Alert open={alert?.kind === "remove"} onClose={() => setAlert(null)} tone="info" title={alert?.kind === "remove" ? `Stop ${alert.label}?` : ""}
@@ -384,24 +405,23 @@ export function GiverHome() {
       </>
     );
 
+  if (view === "add")
+    return (
+      <AddMoney address={home.giver.wallet} hint={`Your balance is $${balance}`} menu={menu}
+        onClose={() => setView("home")} onAdded={() => { load(); setView("home"); }} />
+    );
+
   const picked = home.people.find((p) => p.id === pick);
   if (view === "amount" && picked) {
     const n = Number(keys || "0");
     const over = n * 1e6 > Number(left);
-    const press = (k: string) => setKeys((v) => {
-      if (k === "del") return v.slice(0, -1);
-      if (k === ".") return v.includes(".") ? v : (v || "0") + ".";
-      if (v.includes(".") && v.split(".")[1].length >= 2) return v;
-      if (!v.includes(".") && v.replace(/^0/, "").length >= 5) return v;
-      return v === "0" ? k : v + k;
-    });
+    const press = (k: string) => setKeys((v) => pressKey(v, k));
     const go = () => {
       const today = new Date();
       const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       setDraft({ person: picked.name, amount: String(n), date: iso, message: null, occasion: null, repeat: "once", unknown: [], personId: picked.id, newName: "", fromName: picked.from_name ?? "" });
       setView("check");
     };
-    const [w, c] = (keys || "0").split(".");
     const leftText = `$${formatUsd(left > 0n ? left : 0n)}`;
     return (
       <AppShell gift="none" step="amount" menu={menu}
@@ -409,22 +429,12 @@ export function GiverHome() {
         hero={
           <div className="kp-hero">
             <span className="kp-to">{ini(picked.name)}To {picked.name}</span>
-            <p className="kp-amt" aria-live="polite" aria-label={`$${keys || "0"}`}>
-              <span>$</span>{w.split("").map((d, i) => <b key={`${i}-${d}`}>{d}</b>)}{keys.includes(".") && <small>.{c}</small>}
-            </p>
+            <KeypadAmount keys={keys} />
             <p className={`kp-left${over ? " is-over" : ""}`}>{over ? `More than the ${leftText} you have left this month` : `${leftText} left this month`}</p>
           </div>
         }
         actions={<PillButton disabled={!n || over} onClick={go}>Continue</PillButton>}>
-        <div className="kp" role="group" aria-label="Amount keypad" onKeyDown={(e) => { if (/^[0-9.]$/.test(e.key)) press(e.key); if (e.key === "Backspace") press("del"); }}>
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"].map((k) => (
-            <button key={k} type="button" className="kp-key" aria-label={k === "del" ? "Delete" : k === "." ? "Point" : k} onClick={() => press(k)}>
-              {k === "del"
-                ? <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M6.53451 3H20.9993C21.5516 3 21.9993 3.44772 21.9993 4V20C21.9993 20.5523 21.5516 21 20.9993 21H6.53451C6.20015 21 5.88792 20.8329 5.70246 20.5547L0.369122 12.5547C0.145189 12.2188 0.145189 11.7812 0.369122 11.4453L5.70246 3.4453C5.88792 3.1671 6.20015 3 6.53451 3ZM12.9993 10.5858L10.1709 7.75736L8.75668 9.17157L11.5851 12L8.75668 14.8284L10.1709 16.2426L12.9993 13.4142L15.8277 16.2426L17.242 14.8284L14.4135 12L17.242 9.17157L15.8277 7.75736L12.9993 10.5858Z" /></svg>
-                : k}
-            </button>
-          ))}
-        </div>
+        <Keypad onPress={press} />
         {alerts}
       </AppShell>
     );
@@ -492,16 +502,18 @@ export function GiverHome() {
   const hero = (
     <>
       <div className="hm-hero">
-        <p className="hm-hi">{b?.revokedAt ? "Minnly is switched off" : "Left to give this month"}</p>
+        <p className="hm-hi">{b?.revokedAt ? "Minnly is switched off" : b?.pausedAt ? "Minnly is paused" : "Left to give this month"}</p>
         <p className="hm-amt" aria-label={`$${whole}.${cents}`}><span>$</span><b>{whole}</b><small>.{cents}</small></p>
       </div>
-      <span className={`hm-seam${b?.revokedAt ? " is-off" : low ? " is-low" : ""}`}><i aria-hidden="true" />{b?.revokedAt ? "No gifts going out" : `of $${b ? usd(b.capUnits) : "0"} a month`}</span>
+      <span className={`hm-seam${b?.revokedAt || b?.pausedAt ? " is-off" : low ? " is-low" : ""}`}><i aria-hidden="true" />{b?.revokedAt ? "No gifts going out" : b?.pausedAt ? "Gifts on hold" : `of $${b ? usd(b.capUnits) : "0"} a month`}</span>
     </>
   );
   return (
     <AppShell gift="none" step="home" menu={menu} end={bell} hero={hero} band
       actions={b?.revokedAt
         ? <Link className="pill pill-solid" href="/start"><span className="pill-text">Set Minnly up again</span></Link>
+        : b?.pausedAt
+        ? <PillButton className={busy === "pause" ? "is-charging" : undefined} disabled={busy !== null} onClick={() => setPaused(false)}>{busy === "pause" ? "Turning it back on" : "Turn Minnly back on"}</PillButton>
         : <><PillButton onClick={() => { setMsg(null); setPick(null); setView("write"); }}>Send a gift</PillButton>{speak(true)}</>}>
       {msg && <p className="ap-note" role="status">{msg}</p>}
 
@@ -510,11 +522,11 @@ export function GiverHome() {
           <div className="hm-sec-h"><h2 id="again-h">Send again</h2></div>
           <div className="hm-faces">
             {home.people.slice(0, 3).map((p) => (
-              <button key={p.id} type="button" className="hm-face" disabled={!!b?.revokedAt} onClick={() => { setPick(p.id); setKeys(""); setMsg(null); setView("amount"); }}>
+              <button key={p.id} type="button" className="hm-face" disabled={!!b?.revokedAt || !!b?.pausedAt} onClick={() => { setPick(p.id); setKeys(""); setMsg(null); setView("amount"); }}>
                 {ini(p.name)}<small>{p.name}</small>
               </button>
             ))}
-            <button type="button" className="hm-face" aria-label="Send to someone new" disabled={!!b?.revokedAt} onClick={() => { setPick(null); setAsk(""); setView("write"); }}>
+            <button type="button" className="hm-face" aria-label="Send to someone new" disabled={!!b?.revokedAt || !!b?.pausedAt} onClick={() => { setPick(null); setAsk(""); setView("write"); }}>
               {/* Remix Icon. */}
               <span className="hm-ini is-add" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z" /></svg></span>
               <small>New</small>
@@ -571,21 +583,11 @@ export function GiverHome() {
         )}
       </Sheet>
 
-      <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add money">
-        <div className="ap-figure"><span>Your balance</span><strong>${balance}</strong></div>
-        <p>Send dollars to your Minnly address from MiniPay or Valora.</p>
-        <PillButton chip={false} onClick={copyAddress}>Copy your Minnly address</PillButton>
-        <Details>
-          <p className="ap-key">{home.giver.wallet}</p>
-          <p>The budget is kept in USDT on the Celo network. Sending from an exchange? Choose USDT and the Celo network when you withdraw. USDT sent on any other network won&apos;t arrive.</p>
-        </Details>
-      </Sheet>
-
       <Sheet open={sheet === "budget"} onClose={() => setSheet(null)} title="Your budget">
         <ul className="ap-rows">
           <li className="ap-row"><span className="ap-row-t">Your balance</span><span className="ap-row-v">${balance}</span></li>
           <li className="ap-row"><span className="ap-row-t">Monthly limit</span><span className="ap-row-v">${b ? formatUsd(BigInt(b.capUnits)) : "0"}</span></li>
-          <li className="ap-row"><span className="ap-row-t">Runs until</span><span className="ap-row-v">{b ? date(b.expiresAt, { day: "numeric", month: "short", year: "numeric" }) : "Not set up"}</span></li>
+          <li className="ap-row"><span className="ap-row-t">Runs until</span><span className="ap-row-v">{!b ? "Not set up" : new Date(b.expiresAt).getFullYear() - new Date().getFullYear() > 40 ? "You switch it off" : date(b.expiresAt, { day: "numeric", month: "short", year: "numeric" })}</span></li>
         </ul>
         {home.occasions.length > 0 && (
           <section className="ap-group" aria-labelledby="yearly-h">
@@ -602,7 +604,10 @@ export function GiverHome() {
         )}
         {b && !b.revokedAt && (
           <div className="ap-actions">
-            <PillButton chip={false} className="pill-soft" onClick={() => { setSheet(null); setAlert({ kind: "off" }); }}>Switch Minnly off</PillButton>
+            {b.pausedAt
+              ? <PillButton chip={false} disabled={busy !== null} onClick={() => setPaused(false)}>Turn Minnly back on</PillButton>
+              : <PillButton chip={false} disabled={busy !== null} onClick={() => setPaused(true)}>Pause Minnly</PillButton>}
+            <PillButton chip={false} className="pill-soft" disabled={busy !== null} onClick={() => { setSheet(null); setAlert({ kind: "off" }); }}>Turn off completely</PillButton>
           </div>
         )}
       </Sheet>

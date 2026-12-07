@@ -41,7 +41,7 @@ export async function scheduleGift(giverId: string, personId: string, amountUnit
   if (!b) throw new HttpError(400, "no_budget");
   if (b.revoked_at) throw new HttpError(400, "budget_revoked");
   if (new Date(b.expires_at) < dueAt) throw new HttpError(400, "budget_expired");
-  if (amountUnits > BigInt(b.cap_units)) throw new HttpError(400, "over_cap");
+  if (amountUnits + FEE_ROOM_UNITS > BigInt(b.cap_units)) throw new HttpError(400, "over_cap");
   const [g] = await db()`
     insert into gifts (giver_id, person_id, occasion_id, amount_units, message, due_at, from_name)
     values (${giverId}, ${personId}, ${occasionId}, ${amountUnits.toString()}, ${message}, ${dueAt}, ${from})
@@ -51,13 +51,20 @@ export async function scheduleGift(giverId: string, personId: string, amountUnit
   return g;
 }
 
-/** USDT sent from this budget since the start of the current calendar month (UTC). */
+/**
+ * Network fees are paid in USDT from the budget wallet, and Celo counts them towards the monthly
+ * limit. Minnly keeps this much room per gift so a gift near the limit is held back here instead
+ * of failing onchain.
+ */
+export const FEE_ROOM_UNITS = 50_000n;
+
+/** USDT sent from this budget since the start of the current calendar month (UTC), with fee room per gift. */
 async function spentThisMonth(giverId: string): Promise<bigint> {
   const [r] = await db()`
-    select coalesce(sum(amount_units), 0)::text as s from gifts
+    select coalesce(sum(amount_units), 0)::text as s, count(*)::int as n from gifts
     where giver_id = ${giverId} and status in ('waiting','claimed','passed','returned','sending')
       and create_tx is not null and created_at >= date_trunc('month', now())`;
-  return BigInt(r.s);
+  return BigInt(r.s) + BigInt(r.n) * FEE_ROOM_UNITS;
 }
 
 /**
@@ -69,10 +76,11 @@ export async function sendGift(giftId: string): Promise<{ status: string; link?:
   const contract = giftsContract();
   const claimed = await db().begin(async (tx) => {
     const [g] = await tx`
-      select g.*, b.session_json, b.key_id, b.cap_units, b.revoked_at, b.expires_at as budget_expires
+      select g.*, b.session_json, b.key_id, b.cap_units, b.revoked_at, b.paused_at, b.expires_at as budget_expires
       from gifts g join budgets b on b.giver_id = g.giver_id
       where g.id = ${giftId} and g.status in ('scheduled','sending') for update of g skip locked`;
     if (!g) return null;
+    if (g.paused_at && g.status === "scheduled") return { paused: true } as const;
     if (!g.chain_id) {
       const k = newClaimKey();
       await tx`update gifts set chain_id = ${k.id}, claim_key = ${k.address}, secret_enc = ${seal(k.privateKey)}, status = 'sending' where id = ${giftId}`;
@@ -85,6 +93,7 @@ export async function sendGift(giftId: string): Promise<{ status: string; link?:
     return g;
   });
   if (!claimed) return { status: "busy" };
+  if ("paused" in claimed) return { status: "paused" };
   const g = claimed;
 
   // A previous attempt may have landed: if the contract already holds this gift, just record it.
@@ -101,7 +110,7 @@ export async function sendGift(giftId: string): Promise<{ status: string; link?:
   };
   if (g.revoked_at) return fail("budget_revoked");
   if (new Date(g.budget_expires) < new Date()) return fail("budget_expired");
-  if ((await spentThisMonth(g.giver_id)) + BigInt(g.amount_units) > BigInt(g.cap_units)) return fail("over_cap");
+  if ((await spentThisMonth(g.giver_id)) + BigInt(g.amount_units) + FEE_ROOM_UNITS > BigInt(g.cap_units)) return fail("over_cap");
 
   const expiresAt = Math.floor(Date.now() / 1000) + Math.min(GIFT_WINDOW_SECONDS, 60 * 86400) - 300;
   const r = await sendFromBudget(g.session_json as SerializedSession, g.key_id, contract, {
@@ -118,7 +127,9 @@ export async function sendGift(giftId: string): Promise<{ status: string; link?:
 
 /** Sends every gift whose day has come. */
 export async function sendDue() {
-  const due = await db()`select id from gifts where status = 'scheduled' and due_at <= now() order by due_at limit 25`;
+  const due = await db()`
+    select g.id from gifts g join budgets b on b.giver_id = g.giver_id
+    where g.status = 'scheduled' and g.due_at <= now() and b.paused_at is null order by g.due_at limit 25`;
   const out = [];
   for (const { id } of due) out.push({ id, ...(await sendGift(id).catch((e) => ({ status: "error", failure: String(e) }))) });
   return out;

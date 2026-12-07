@@ -21,6 +21,7 @@ const state = {
   ] as Gift[],
   spent: 30_000_000,
   revoked: null as string | null,
+  paused: null as string | null,
   signedOut: false,
   empty: false,
 };
@@ -44,11 +45,12 @@ async function answer(path: string, method: string, body: string | null): Promis
   if (path === "/api/budget/setup-fee") return await wait(900), ok({ feeUnits: "1000000", agent: CONTRACT, frontTx: null });
   if (path === "/api/budget" && method === "POST") return remember(true), (state.signedOut = false), (state.revoked = null), ok({ ok: true });
   if (path === "/api/budget/revoked") return (state.revoked = iso(0)), ok({ ok: true });
+  if (path === "/api/budget/pause") return (state.paused = body && JSON.parse(body).paused ? iso(0) : null), ok({ ok: true });
   if (path === "/api/me" && state.signedOut) return ok({ error: "signed_out" }, 401);
   if (path === "/api/me")
     return ok({
       giver: { name: "", wallet: "0x" + "22".repeat(20), balanceUnits: "140000000" },
-      budget: { capUnits: "50000000", spentUnits: String(state.spent), expiresAt: iso(300 * day), revokedAt: state.revoked, session: {} },
+      budget: { capUnits: "50000000", spentUnits: String(state.spent), expiresAt: iso(18250 * day), revokedAt: state.revoked, pausedAt: state.paused, session: {} },
       people: state.people,
       occasions: state.occasions,
       gifts: state.gifts,

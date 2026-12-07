@@ -1,7 +1,7 @@
 import "server-only";
 import type { SerializedSession } from "@altananetwork/sdk";
 import { cookies } from "next/headers";
-import { isAddress } from "viem";
+import { isAddress, type Address } from "viem";
 import { keyOnWallet, sessionPublicFor } from "../budget/keys";
 import { USDT } from "../chain/constants";
 import { db } from "../db/client";
@@ -73,9 +73,28 @@ export async function registerBudget(input: { session: SerializedSession; grantT
   return { giverId };
 }
 
+/** Records a revoke only once Minnly's key is gone from the giver's wallet on Celo. */
 export async function markRevoked(giverId: string, tx: unknown) {
   if (tx !== null && !(typeof tx === "string" && /^0x[0-9a-fA-F]{64}$/.test(tx))) throw new HttpError(400, "bad_tx");
+  const [b] = await db()`select g.budget_wallet, b.key_id from budgets b join givers g on g.id = b.giver_id where b.giver_id = ${giverId}`;
+  if (!b) throw new HttpError(400, "no_budget");
+  if (b.key_id) {
+    const key = sessionPublicFor(b.key_id).address;
+    let live = await keyOnWallet(b.budget_wallet as Address, key);
+    for (let i = 0; live && i < 4; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      live = await keyOnWallet(b.budget_wallet as Address, key);
+    }
+    if (live) throw new HttpError(409, "revoke_not_onchain");
+  }
   await db()`update budgets set revoked_at = now() where giver_id = ${giverId}`;
   await db()`update gifts set status = 'failed', failure = 'budget_revoked' where giver_id = ${giverId} and status = 'scheduled'`;
   await event(null, "budget_revoked", { giver: giverId, tx });
+}
+
+/** Pause holds every gift in Minnly; nothing changes onchain, so turning back on is free. */
+export async function setPaused(giverId: string, paused: boolean) {
+  const [b] = await db()`update budgets set paused_at = ${paused ? new Date() : null} where giver_id = ${giverId} and revoked_at is null returning giver_id`;
+  if (!b) throw new HttpError(400, "no_budget");
+  await event(null, paused ? "budget_paused" : "budget_resumed", { giver: giverId });
 }

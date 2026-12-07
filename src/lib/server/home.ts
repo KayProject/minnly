@@ -8,7 +8,7 @@ import { db } from "../db/client";
 export async function home(giverId: string) {
   const sql = db();
   const [giver] = await sql`select display_name, budget_wallet from givers where id = ${giverId}`;
-  const [budget] = await sql`select cap_units::text, period, expires_at, revoked_at, session_json from budgets where giver_id = ${giverId}`;
+  const [budget] = await sql`select cap_units::text, period, expires_at, revoked_at, paused_at, session_json from budgets where giver_id = ${giverId}`;
   const [spent] = await sql`
     select coalesce(sum(amount_units),0)::text as s from gifts
     where giver_id = ${giverId} and create_tx is not null and created_at >= date_trunc('month', now())`;
@@ -35,7 +35,7 @@ export async function home(giverId: string) {
   } catch {}
   return {
     giver: { name: giver.display_name, wallet: giver.budget_wallet, balanceUnits: balance },
-    budget: budget ? { capUnits: budget.cap_units, spentUnits: spent.s, period: budget.period, expiresAt: budget.expires_at, revokedAt: budget.revoked_at, session: budget.session_json } : null,
+    budget: budget ? { capUnits: budget.cap_units, spentUnits: spent.s, period: budget.period, expiresAt: budget.expires_at, revokedAt: budget.revoked_at, pausedAt: budget.paused_at, session: budget.session_json } : null,
     people,
     occasions,
     gifts,

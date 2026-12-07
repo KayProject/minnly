@@ -79,17 +79,19 @@ async function ensureAgentCelo(want: bigint) {
 }
 
 /**
- * Sends a new budget wallet the CELO for Altana's key registration, once per wallet. The giver pays
- * it back in USDT right after the grant; the budget is not saved until they do. Only a fresh wallet
- * that already holds the fee plus $1 qualifies, and fronts are capped per caller and per day.
+ * Sends a budget wallet the CELO for Altana's key registration: two keys on a new wallet, one when a
+ * wallet sets up again. The giver pays it back in USDT right after the grant; the budget is not saved
+ * until they do. The wallet must already hold the fee plus $1, and fronts are capped per caller and per day.
  */
 export async function frontSetupFee(wallet: unknown) {
   const setupId = await openSetup();
   if (typeof wallet !== "string" || !isAddress(wallet)) throw new HttpError(400, "bad_wallet");
   const w = wallet.toLowerCase() as Address;
 
-  const [prior] = await db()`select fee_units, front_tx from setup_fees where wallet = ${w}`;
-  if (prior) return { feeUnits: String(prior.fee_units), agent: agentAccount().address, frontTx: prior.front_tx as string | null };
+  // An unpaid fee belongs to a setup still in progress: hand back the same one. A paid fee means this
+  // wallet is setting up again, so the new key's registration is worked out afresh below.
+  const [prior] = await db()`select fee_units, front_tx, paid_tx from setup_fees where wallet = ${w}`;
+  if (prior && !prior.paid_tx) return { feeUnits: String(prior.fee_units), agent: agentAccount().address, frontTx: prior.front_tx as string | null };
 
   const pub = publicClient();
   const [keys, feeWei, feeUsd18, celoHeld, usdtHeld, nonce, code] = await Promise.all([
@@ -111,9 +113,13 @@ export async function frontSetupFee(wallet: unknown) {
 
   await limit(`setup-fee:${await caller()}`, 3, 86400);
   await limit("setup-fee:all", Number(process.env.SETUP_FRONTS_PER_DAY ?? 5), 86400);
-  const claimed = await db()`
-    insert into setup_fees (wallet, setup_id, fee_units, front_wei) values (${w}, ${setupId}, ${feeUnits.toString()}, ${short.toString()})
-    on conflict (wallet) do nothing returning wallet`;
+  const claimed = prior
+    ? await db()`
+        update setup_fees set setup_id = ${setupId}, fee_units = ${feeUnits.toString()}, front_wei = ${short.toString()}, front_tx = null, paid_tx = null, paid_at = null, created_at = now()
+        where wallet = ${w} and paid_tx = ${prior.paid_tx} returning wallet`
+    : await db()`
+        insert into setup_fees (wallet, setup_id, fee_units, front_wei) values (${w}, ${setupId}, ${feeUnits.toString()}, ${short.toString()})
+        on conflict (wallet) do nothing returning wallet`;
   if (!claimed.length) throw new HttpError(409, "fee_in_progress");
 
   try {

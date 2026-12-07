@@ -26,8 +26,7 @@ export const STRIP: { name: string; asset: Asset }[] = [
 export const ABOUT = {
   line: "Sending someone a gift shouldn't depend on remembering the date.",
   body: "There are birthdays, weddings, graduations and other occasions throughout the year. You can tell Minnly about them in advance, and it will prepare each gift when the day arrives, along with your personal message. All you have to do is share the gift link with the recipient.",
-  note: "If a gift isn't opened within 60 days, the full amount returns to your budget. Minnly also covers the network fees.",
-  tag: "Free while we launch",
+  note: "If a gift isn't opened within 60 days, the full amount returns to your budget. Minnly pays the network fees when they open it.",
 };
 
 export const STEPS = {
@@ -49,12 +48,12 @@ export const CLOSING = {
 /** The wall of people and numbers that closes the page. People are illustrative: who a gift goes to, not customers. */
 export const WALL = {
   title: "For the people and occasions you don't want to forget.",
-  line: "Birthdays, weddings, graduations and new babies. Whether you're sending a gift from Lagos to Jakarta or Mexico City, Minnly helps you prepare it for the day you choose. Sending is free while we launch.",
+  line: "Birthdays, weddings, graduations and new babies. Whether you're sending a gift from Lagos to Jakarta or Mexico City, Minnly helps you prepare it for the day you choose.",
   columns: [
     [{ person: "Tolu", tag: "Birthday", photo: "tolu", tint: "red" }],
     [{ big: "11", small: "Ways a gift can become", tint: "red" }, { person: "Sari", tag: "Graduation", photo: "sari", tint: "ground" }],
     [{ person: "Lucas", tag: "Birthday", photo: "lucas", tint: "night" }],
-    [{ big: "$0", small: "Network fees. Minnly pays them", tint: "night" }, { person: "Emeka", tag: "New job", photo: "emeka", tint: "ground" }],
+    [{ big: "$0", small: "To open a gift. Minnly pays the fees", tint: "night" }, { person: "Emeka", tag: "New job", photo: "emeka", tint: "ground" }],
     [{ person: "Mariana", tag: "New baby", photo: "mariana", tint: "red" }],
     [{ big: "60", small: "Days to open it, or it comes back to you", tint: "ground" }, { big: "$1", small: "To set up, once", tint: "red" }],
     [{ person: "Ada and Kunle", tag: "Wedding", photo: "ada", tint: "night" }],

@@ -40,7 +40,7 @@
 .su-key-ring svg { width: 48px; height: 48px; }
 .su-key.is-busy .su-key-ring { animation: su-pulse 1.4s ease-out infinite; }
 
-/* Add money: the balance card, its progress to $2, and where to send from. */
+/* Add money: the balance card, its progress to $2, and the plus that adds money. */
 .su-balance { display: grid; justify-items: center; gap: var(--s3); width: 100%; }
 .su-balance-label { font-size: var(--t-foot); color: var(--on-dark-2); }
 .su-amount { display: flex; align-items: baseline; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; line-height: 0.9; font-variant-numeric: tabular-nums; }
@@ -50,16 +50,14 @@
 .su-meter i { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--red-on-dark); transform: scaleX(var(--fill, 0)); transform-origin: left center; transition: transform 900ms var(--ease); }
 .su-meter.is-full i { background: #3ddc84; }
 
-.su-from { display: grid; gap: var(--s3); }
-.su-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
-.su-tile { display: flex; align-items: center; gap: var(--s3); min-height: 64px; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-field); background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-  transition: border-color var(--motion-base) ease, transform var(--motion-fast) ease; }
-.su-tile:hover { border-color: var(--quiet); }
-.su-tile:active { transform: scale(0.98); }
-.su-tile img { width: 40px; height: 40px; border-radius: 10px; flex: none; }
-.su-tile span { display: grid; gap: 2px; min-width: 0; }
-.su-tile b { font-size: var(--t-cap1); font-weight: 600; }
-.su-tile small { font-size: var(--t-foot2); color: var(--quiet); }
+/* The round plus that opens Add money. */
+.su-plus { display: grid; justify-items: center; gap: var(--s2); min-width: var(--target); padding: 0; border: 0; background: none; color: var(--on-dark); font: inherit; font-size: var(--t-foot); font-weight: 600; cursor: pointer; }
+.su-plus i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--white); color: var(--ink); box-shadow: 0 12px 24px -12px rgb(0 0 0 / 0.6); transition: transform var(--motion-fast) ease; }
+.su-plus:hover i { transform: scale(1.05); }
+.su-plus:active i { transform: scale(0.94); }
+.su-plus:disabled { opacity: 0.5; cursor: default; }
+.su-plus:focus-visible { outline: none; }
+.su-plus:focus-visible i { outline: 2px solid var(--white); outline-offset: 3px; }
 
 /* Confirm: a short receipt of what is being set. */
 .su-receipt { list-style: none; margin: 0; padding: var(--s2) var(--s4); border-radius: var(--r-field); background: var(--wash); }

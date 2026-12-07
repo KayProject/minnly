@@ -52,6 +52,7 @@ export async function grantBudget(wallet: Wallet, agent: { address: Address; pub
     expiry,
     feeToken: USDT,
   } as Parameters<typeof client.grantSession>[0]);
+  if ((session as { status?: string }).status === "failed") throw new Error("grant_failed");
   return { session: serializeSession(session), tx: (session as { transactionHash?: Hex }).transactionHash ?? null };
 }
 
@@ -77,6 +78,7 @@ export async function revokeBudget(wallet: Wallet, stored: SerializedSession) {
   const client = altanaBrowser();
   const session = deserializeSession(stored, publicSigner(stored.publicKey));
   const r = await client.revokeSession({ wallet, signer: wallet.signer, session } as Parameters<typeof client.revokeSession>[0]);
+  if ((r as { status?: string }).status !== "revoked") throw new Error("revoke_failed");
   return JSON.stringify(r).match(/0x[0-9a-fA-F]{64}/)?.[0] ?? null;
 }
 
