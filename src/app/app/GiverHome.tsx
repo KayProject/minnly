@@ -1,4 +1,5 @@
 "use client";
+import { MINIPAY_SUB, MiniPayActions, useInMiniPay } from "@/ui/app/MiniPayHandoff";
 /* eslint-disable @next/next/no-img-element -- small local gift pictures, no resizing needed */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SerializedSession } from "@altananetwork/sdk";
@@ -6,7 +7,9 @@ import Link from "next/link";
 import { PillButton } from "@/ui/kit/PillButton";
 import { previewAt } from "@/lib/preview";
 import { SelectMenu } from "@/ui/kit/SelectMenu";
-import { AppShell, HeroHead, StepNav } from "@/ui/app/AppShell";
+import { GiftTicket } from "@/ui/app/GiftTicket";
+import { Bell, ChartPieSlice, SignOut, UsersThree, Wallet } from "@phosphor-icons/react";
+import { AppShell, HeroHead, StepNav, type MenuHead, type MenuItem } from "@/ui/app/AppShell";
 import { Sheet } from "@/ui/app/Sheet";
 import { HoldToSpeak } from "@/ui/app/HoldToSpeak";
 import { Loading } from "@/ui/app/Loading";
@@ -18,6 +21,7 @@ import { AddMoney } from "@/ui/app/AddMoney";
 import "./home.css";
 import { recoverBudgetWallet, revokeBudget, signInMessage, signInWithPasskey } from "@/lib/budget/browser";
 import { formatUsd } from "@/lib/gifts/split";
+import { pushState, turnOffPush, turnOnPush } from "@/lib/pushClient";
 import type { Parsed } from "@/lib/gifts/parse";
 
 type Home = {
@@ -25,13 +29,13 @@ type Home = {
   budget: { capUnits: string; spentUnits: string; expiresAt: string; revokedAt: string | null; pausedAt: string | null; session: SerializedSession } | null;
   people: { id: string; name: string; from_name: string | null; email: string | null; whatsapp: string | null }[];
   occasions: { id: string; kind: string; month: number; day: number; amount_units: string; message: string | null; person: string }[];
-  gifts: { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: string | null; route: string | null; token: string | null }[];
+  gifts: { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: string | null; route: string | null; token: string | null; created_at?: string; delivery?: Partial<Record<"email" | "whatsapp", "sending" | "sent" | "failed" | "stopped">> | null; times?: Partial<Record<string, string>> | null }[];
   week: { sent: number; claimed: number; passed: number; returned: number };
 };
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const STATUS: Record<string, string> = { scheduled: "Scheduled", sending: "Sending", waiting: "Waiting to be opened", claimed: "Opened", returned: "Came back", failed: "Not sent", passed: "Passed on" };
-const ROUTE: Record<string, string> = { currency: "their own currency", gold: "gold", dollars: "dollars", crypto: "crypto" };
+const ROUTE: Record<string, string> = { currency: "their own currency", bank: "naira to their bank", gold: "gold", dollars: "dollars", crypto: "crypto" };
 const NEW = "__new";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -61,6 +65,7 @@ const errText: Record<string, string> = {
 };
 
 export function GiverHome() {
+  const inMiniPay = useInMiniPay();
   const [home, setHome] = useState<Home | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [ask, setAsk] = useState("");
@@ -71,11 +76,25 @@ export function GiverHome() {
   // Picking a face: who it goes to, and the amount typed on the keypad so far.
   const [pick, setPick] = useState<string | null>(null);
   const [keys, setKeys] = useState("");
-  const [sheet, setSheet] = useState<"gifts" | "budget" | "updates" | null>(null);
+  const [sheet, setSheet] = useState<"gifts" | "budget" | "updates" | "people" | null>(null);
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; email: string; whatsapp: string; error: string | null } | null>(null);
   const [alert, setAlert] = useState<{ kind: "send"; gift: Home["gifts"][number] } | { kind: "off" } | { kind: "remove"; id: string; label: string } | null>(null);
   const [result, setResult] = useState<{ tone: OutcomeTone; title: string; body: string; amount?: string; giftId?: string; retry?: boolean } | null>(null);
   const [seen, setSeen] = useState<string[] | null>(null);
   const { toast, toastNode } = useToast();
+  const [push, setPush] = useState<"on" | "off" | "blocked" | "unsupported">("off");
+  useEffect(() => { pushState().then(setPush).catch(() => {}); }, []);
+  async function togglePush() {
+    try {
+      if (push === "on") { await turnOffPush(); setPush("off"); toast("Notifications are off on this device."); return; }
+      const s = await turnOnPush();
+      setPush(s);
+      toast(s === "on" ? "Notifications are on. Minnly tells you when a gift goes out, is opened or comes back."
+        : s === "blocked" ? "Notifications are blocked for Minnly. Allow them in your browser settings, then try again."
+        : "This browser can't show notifications. On iPhone, add Minnly to your Home Screen first.");
+    } catch { toast("That didn't go through. Try again in a minute."); }
+  }
 
   const load = useCallback(
     () =>
@@ -148,9 +167,9 @@ export function GiverHome() {
   if (signedOut)
     return (
       <AppShell
-        hero={<HeroHead title="Your gifts" sub="Sign in with the fingerprint or face you used to set up. On a computer, your phone can confirm it." />}
+        hero={<HeroHead title={inMiniPay ? "Open Minnly in Chrome" : "Your gifts"} sub={inMiniPay ? MINIPAY_SUB : "Sign in with the fingerprint or face you used to set up. On a computer, your phone can confirm it."} />}
         actions={
-          <>
+          inMiniPay ? <MiniPayActions path="/app" /> : <>
             <PillButton className={busy === "signin" ? "is-charging" : undefined} disabled={busy === "signin"} onClick={signInHere}>{busy === "signin" ? "Waiting for your phone" : "Sign in"}</PillButton>
             <Link className="pill pill-solid pill-bare pill-soft" href="/start"><span className="pill-text">Start a budget</span></Link>
           </>
@@ -261,6 +280,21 @@ export function GiverHome() {
   }
 
   /** Pausing holds gifts in Minnly; nothing is signed, so it is free both ways. */
+  async function savePerson() {
+    if (!editing) return;
+    setBusy("person");
+    try {
+      await api(`/api/people/${editing.id}`, { method: "PATCH", body: JSON.stringify({ email: editing.email.trim() || null, whatsapp: editing.whatsapp.trim() || null }) });
+      setEditing(null);
+      toast("Saved. Their next gift goes to the new details.");
+      await load();
+    } catch (e) {
+      setEditing({ ...editing, error: errText[(e as Error).message] ?? "That didn't save. Try again in a minute." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function setPaused(paused: boolean) {
     setBusy("pause");
     try {
@@ -303,19 +337,31 @@ export function GiverHome() {
   const people = [...home.people.map((p) => ({ value: p.id, label: p.name })), { value: NEW, label: "Someone new", dividerBefore: true }];
   const date = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(d).toLocaleDateString(undefined, opts);
   const balance = home.giver.balanceUnits ? formatUsd(BigInt(home.giver.balanceUnits)) : "0.00";
-  const menu = [
-    { label: "Add money", onClick: () => setView("add") },
-    { label: "Your budget", onClick: () => setSheet("budget") },
-    { label: "Sign out", onClick: async () => { await fetch("/api/auth/signout", { method: "POST" }); location.href = "/"; } },
+  const menu: MenuItem[] = [
+    { label: "Add money", icon: <Wallet weight="fill" />, onClick: () => setView("add") },
+    { label: "Your budget", icon: <ChartPieSlice weight="fill" />, onClick: () => setSheet("budget") },
+    { label: "Your people", icon: <UsersThree weight="fill" />, onClick: () => { setEditing(null); setSheet("people"); } },
+    { label: "Notifications", icon: <Bell weight="fill" />, on: push === "on", onClick: togglePush },
+    { label: "Sign out", icon: <SignOut weight="fill" />, dividerBefore: true, onClick: async () => { await fetch("/api/auth/signout", { method: "POST" }); location.href = "/"; } },
   ];
+  const menuHead: MenuHead = { title: `$${balance}`, sub: "In your gift budget", pic: "/gift/closed-sm.webp" };
   const choosePerson = (v: string) => { const p = home.people.find((x) => x.id === v); setDraft({ ...draft!, personId: v, fromName: p?.from_name ?? draft!.fromName, email: p?.email ?? "", whatsapp: p?.whatsapp ?? "" }); };
-  const ini = (name: string) => <span className="hm-ini" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
+  const ini = (opened = false) => <img className="hm-ini is-pic" src={opened ? "/gift/open-sm.webp" : "/gift/closed-sm.webp"} alt="" width={40} height={40} />;
   const usd = (u: string) => formatUsd(BigInt(u)).replace(/\.00$/, "");
 
+  /** How the link reached them: "Emailed and sent on WhatsApp", or a nudge to share it when nothing went out. */
+  const deliveryLine = (g: Home["gifts"][number]) => {
+    const d = g.delivery ?? {};
+    const went = [d.email === "sent" && "Emailed", d.whatsapp === "sent" && (d.email === "sent" ? "sent on WhatsApp" : "Sent on WhatsApp")].filter(Boolean);
+    if (went.length) return { text: `${went.join(" and ")} to ${g.person}`, bad: false };
+    if (d.email === "failed" || d.whatsapp === "failed") return { text: `We couldn't reach ${g.person} yet. Share the link with them.`, bad: true };
+    if (d.email === "stopped" || d.whatsapp === "stopped") return { text: `${g.person} turned off Minnly messages. Share the link with them.`, bad: true };
+    return null;
+  };
   const giftCard = (g: Home["gifts"][number]) => (
     <li className="hm-card" key={g.id}>
-      <div className="hm-card-row">
-        {ini(g.person)}
+      <button type="button" className="hm-card-row hm-card-open" aria-haspopup="dialog" onClick={() => { setSheet(null); setTicket(g.id); }}>
+        {ini(g.status === "claimed" || g.status === "passed")}
         <span className="hm-card-t">
           <strong>{g.person}</strong>
           <span className="ap-row-s">
@@ -323,7 +369,8 @@ export function GiverHome() {
           </span>
         </span>
         <span className="hm-card-v">${usd(g.amount_units)}</span>
-      </div>
+      </button>
+      {g.status === "waiting" && deliveryLine(g) && <p className={`hm-card-note${deliveryLine(g)!.bad ? " is-bad" : ""}`}>{deliveryLine(g)!.text}</p>}
       {g.status === "scheduled" && !b?.revokedAt && !b?.pausedAt && <div className="hm-card-act"><button type="button" onClick={() => { setSheet(null); setAlert({ kind: "send", gift: g }); }}>Send now</button></div>}
       {g.status === "waiting" && <div className="hm-card-act"><button type="button" className="is-main" onClick={() => copyLink(g.id)}>Share link</button></div>}
     </li>
@@ -363,7 +410,7 @@ export function GiverHome() {
         title={alert?.kind === "send" ? `Send $${usd(alert.gift.amount_units)} to ${alert.gift.person} now?` : ""}
         actions={alert?.kind === "send" && (
           <>
-            <HoldButton mark={alert.gift.person.slice(0, 1).toUpperCase()} busy={busy === alert.gift.id} busyLabel="Sending" onConfirm={() => sendNow(alert.gift.id, alert.gift.person, usd(alert.gift.amount_units))}>Hold to send now</HoldButton>
+            <HoldButton busy={busy === alert.gift.id} busyLabel="Sending" onConfirm={() => sendNow(alert.gift.id, alert.gift.person, usd(alert.gift.amount_units))}>Hold to send now</HoldButton>
             <PillButton chip={false} className="pill-soft" disabled={busy !== null} onClick={() => setAlert(null)}>Keep it for {date(alert.gift.due_at, { day: "numeric", month: "short" })}</PillButton>
           </>
         )}>
@@ -426,11 +473,11 @@ export function GiverHome() {
     };
     const leftText = `$${formatUsd(left > 0n ? left : 0n)}`;
     return (
-      <AppShell gift="none" step="amount" menu={menu}
+      <AppShell gift="none" step="amount" menu={menu} menuHead={menuHead}
         nav={<StepNav label="New gift" n={1} total={2} onBack={() => setView("home")} />}
         hero={
           <div className="kp-hero">
-            <span className="kp-to">{ini(picked.name)}To {picked.name}</span>
+            <span className="kp-to">{ini()}To {picked.name}</span>
             <KeypadAmount keys={keys} />
             <p className={`kp-left${over ? " is-over" : ""}`}>{over ? `More than the ${leftText} you have left this month` : `${leftText} left this month`}</p>
           </div>
@@ -444,7 +491,7 @@ export function GiverHome() {
 
   if (view === "write")
     return (
-      <AppShell gift="none" step="write" menu={menu} hero={<HeroHead title="Who and when?" sub="Say it the way you would to a friend." />}
+      <AppShell gift="none" step="write" menu={menu} menuHead={menuHead} hero={<HeroHead title="Who and when?" sub="Say it the way you would to a friend." />}
         nav={<StepNav label="New gift" n={1} total={2} onBack={() => { setMsg(null); setView("home"); }} />}
         actions={<PillButton type="submit" form="ask-form" disabled={!ask.trim() || busy === "read"} className={busy === "read" ? "is-charging" : undefined}>{busy === "read" ? "Reading" : "Continue"}</PillButton>}>
         <form id="ask-form" onSubmit={(e) => { e.preventDefault(); read(); }} className="ap-group">
@@ -463,9 +510,9 @@ export function GiverHome() {
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const now = draft.date ? draft.date <= today : false;
     return (
-      <AppShell gift="none" step="check" menu={menu} hero={<HeroHead title="Check it before it goes" sub={now ? "It goes out as soon as you confirm." : "Minnly sends it on the day you picked."} />}
+      <AppShell gift="none" step="check" menu={menu} menuHead={menuHead} hero={<HeroHead title="Check it before it goes" sub={now ? "It goes out as soon as you confirm." : "Minnly sends it on the day you picked."} />}
         nav={<StepNav label="New gift" n={2} total={2} disabled={busy === "confirm"} onBack={() => { setMsg(null); setView(pick && draft.personId === pick ? "amount" : "write"); }} />}
-        actions={<HoldButton mark={nameOf(draft.personId, draft.newName).slice(0, 1).toUpperCase() || undefined} busy={busy === "confirm" || (busy !== null && busy !== "read")} busyLabel={now ? "Sending your gift" : "Saving your gift"} disabled={!draft.personId || !draft.amount || !draft.date || !draft.fromName.trim()} onConfirm={confirm}>{now ? "Hold to send it" : "Hold to save it"}</HoldButton>}>
+        actions={<HoldButton busy={busy === "confirm" || (busy !== null && busy !== "read")} busyLabel={now ? "Sending your gift" : "Saving your gift"} disabled={!draft.personId || !draft.amount || !draft.date || !draft.fromName.trim()} onConfirm={confirm}>{now ? "Hold to send it" : "Hold to save it"}</HoldButton>}>
         <form id="check-form" className="ap-group hm-check" onSubmit={(e) => e.preventDefault()} aria-label="Check the gift">
           <div className="hm-pair">
             <div className="ap-group">
@@ -518,7 +565,7 @@ export function GiverHome() {
     </>
   );
   return (
-    <AppShell gift="none" step="home" menu={menu} end={bell} hero={hero} band
+    <AppShell gift="none" step="home" menu={menu} menuHead={menuHead} end={bell} hero={hero} band
       actions={b?.revokedAt
         ? <Link className="pill pill-solid" href="/start"><span className="pill-text">Set Minnly up again</span></Link>
         : b?.pausedAt
@@ -532,7 +579,7 @@ export function GiverHome() {
           <div className="hm-faces">
             {home.people.slice(0, 3).map((p) => (
               <button key={p.id} type="button" className="hm-face" disabled={!!b?.revokedAt || !!b?.pausedAt} onClick={() => { setPick(p.id); setKeys(""); setMsg(null); setView("amount"); }}>
-                {ini(p.name)}<small>{p.name}</small>
+                {ini()}<small>{p.name}</small>
               </button>
             ))}
             <button type="button" className="hm-face" aria-label="Send to someone new" disabled={!!b?.revokedAt || !!b?.pausedAt} onClick={() => { setPick(null); setAsk(""); setView("write"); }}>
@@ -575,6 +622,12 @@ export function GiverHome() {
         ) : <ul className="hm-cards">{latest.map(giftCard)}</ul>}
       </section>
 
+      <Sheet open={ticket !== null} onClose={() => setTicket(null)} title="Gift" hideTitle>
+        {(() => {
+          const g = home.gifts.find((x) => x.id === ticket);
+          return g ? <GiftTicket gift={g} link={async () => (await api<{ link: string }>(`/api/gifts/${g.id}/link`)).link} /> : null;
+        })()}
+      </Sheet>
       <Sheet open={sheet === "gifts"} onClose={() => setSheet(null)} title="Gifts">
         <ul className="hm-cards">{home.gifts.map(giftCard)}</ul>
       </Sheet>
@@ -592,6 +645,31 @@ export function GiverHome() {
         )}
       </Sheet>
 
+      <Sheet open={sheet === "people"} onClose={() => { setSheet(null); setEditing(null); }} title="Your people">
+        {home.people.length === 0 ? <p className="ap-hint">People you send gifts to show up here.</p> : (
+          <ul className="ap-rows">
+            {home.people.map((p) => editing?.id === p.id ? (
+              <li className="ap-row hm-edit" key={p.id}>
+                <form className="hm-edit-f" onSubmit={(e) => { e.preventDefault(); savePerson(); }}>
+                  <strong>{p.name}</strong>
+                  <label className="ap-group"><span className="ap-label">Email</span><input className="ap-input" type="email" inputMode="email" autoComplete="off" maxLength={254} value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value, error: null })} /></label>
+                  <label className="ap-group"><span className="ap-label">WhatsApp number</span><input className="ap-input" type="tel" inputMode="tel" autoComplete="off" maxLength={20} placeholder="+234 801 234 5678" value={editing.whatsapp} onChange={(e) => setEditing({ ...editing, whatsapp: e.target.value, error: null })} /></label>
+                  {editing.error && <p className="ap-hint is-bad" role="alert">{editing.error}</p>}
+                  <div className="hm-edit-b">
+                    <button type="button" className="ap-mini" onClick={() => setEditing(null)}>Cancel</button>
+                    <button type="submit" className="ap-mini is-main" disabled={busy !== null}>{busy === "person" ? "Saving" : "Save"}</button>
+                  </div>
+                </form>
+              </li>
+            ) : (
+              <li className="ap-row" key={p.id}>
+                <span className="ap-row-t"><strong>{p.name}</strong><span className="ap-row-s">{[p.email, p.whatsapp && `+${p.whatsapp}`].filter(Boolean).join(" · ") || "No email or WhatsApp yet"}</span></span>
+                <button type="button" className="ap-mini" onClick={() => setEditing({ id: p.id, email: p.email ?? "", whatsapp: p.whatsapp ? `+${p.whatsapp}` : "", error: null })}>Edit</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
       <Sheet open={sheet === "budget"} onClose={() => setSheet(null)} title="Your budget">
         <ul className="ap-rows">
           <li className="ap-row"><span className="ap-row-t">Your balance</span><span className="ap-row-v">${balance}</span></li>

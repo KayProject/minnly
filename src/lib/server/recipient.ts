@@ -14,6 +14,7 @@ import { event, giftsContract } from "./gifts";
 import { cached } from "./guard";
 import { withAgentWallet } from "./agentLock";
 import { agentAccount } from "../chain/agent";
+import { payoutView, type PayoutView } from "./bankPayout";
 
 export type GiftView = {
   id: Hex;
@@ -23,6 +24,7 @@ export type GiftView = {
   status: "waiting" | "claimed" | "returned" | "scheduled" | "sending" | "failed" | "passed";
   expiresAt: string | null;
   claim: { route: string; token: string; txs: string[] } | null;
+  payout?: PayoutView | null;
 };
 
 /**
@@ -45,7 +47,7 @@ export async function openGift(id: string, proof: unknown): Promise<GiftView> {
 
 async function giftView(id: string): Promise<GiftView | null> {
   const [g] = await db()`
-    select g.chain_id, g.amount_units::text, g.message, g.status, g.expires_at,
+    select g.id as gift_id, g.chain_id, g.amount_units::text, g.message, g.status, g.expires_at,
            coalesce(nullif(g.from_name, ''), nullif(v.display_name, ''), 'Someone') as from_name,
            c.route, c.token, c.txs
     from gifts g join givers v on v.id = g.giver_id left join claims c on c.gift_id = g.id
@@ -59,6 +61,7 @@ async function giftView(id: string): Promise<GiftView | null> {
     status: g.status,
     expiresAt: g.expires_at ? new Date(g.expires_at).toISOString() : null,
     claim: g.route ? { route: g.route, token: g.token, txs: g.txs } : null,
+    payout: g.route === "bank" ? await payoutView(g.gift_id) : null,
   };
 }
 
@@ -110,7 +113,7 @@ async function quoteFor(v: GiftView, choice: Choice) {
 }
 
 /** Checks the link-key signature against the stored claim key before spending any gas. */
-async function checkSignature(id: Hex, m: ClaimMessage, sig: Hex) {
+export async function checkSignature(id: Hex, m: ClaimMessage, sig: Hex) {
   const [g] = await db()`select claim_key from gifts where chain_id = ${id} and status = 'waiting'`;
   if (!g) throw new HttpError(404, "not_claimable");
   const signer = await recoverTypedDataAddress({ domain: claimDomain(giftsContract(), CHAIN_ID), types: claimTypes, primaryType: "Claim", message: claimMessage(m), signature: sig });

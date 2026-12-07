@@ -16,7 +16,12 @@ import { CHAIN_ID, CORRIDORS, type Corridor } from "@/lib/chain/constants";
 import { giftLink, newClaimKey, readFragment, Route, signClaim, signOpen } from "@/lib/gifts/claimKey";
 import { formatUsd } from "@/lib/gifts/split";
 
-type View = { id: Hex; amountUnits: string; message: string | null; from: string; status: string; expiresAt: string | null; claim: { route: string; token: string; txs: string[] } | null };
+type Payout = { stage: "sending" | "paid" | "refunded" | "problem"; bank: string | null; last4: string; naira: number | null };
+type View = { id: Hex; amountUnits: string; message: string | null; from: string; status: string; expiresAt: string | null; claim: { route: string; token: string; txs: string[] } | null; payout?: Payout | null };
+type BankOpts =
+  | { enabled: false }
+  | { enabled: true; ok: true; naira: number; rate: number | null; banks: { value: string; label: string }[]; to: Address; terms: { route: Route; localAmount: string }; needsEmail: boolean; needsPhone: boolean }
+  | { enabled: true; ok: false; reason: string };
 type Step = "open" | "choose" | "details" | "confirm";
 type Kind = "currency" | "gold" | "dollars" | "crypto" | "pass";
 type Choice = { route: "currency"; corridor: Corridor } | { route: "gold" } | { route: "dollars" } | { route: "crypto"; token: "USDT" | "USDC" | "CELO" };
@@ -43,6 +48,13 @@ const ERRORS: Record<string, string> = {
   not_claimable: "This gift has already been opened or returned.",
   no_quote: "There's no price for that choice right now. Try another choice, or again in a minute.",
   too_many_requests: "Too many tries in a short time. Wait a few minutes and try again.",
+  bad_bank: "Choose your bank from the list.",
+  bad_account: "An account number has 10 digits. Check it and try again.",
+  bad_phone: "That phone number doesn't look right. Use the one your bank has, like 0801 234 5678.",
+  bad_email: "That email address doesn't look right. Check it and try again.",
+  too_small: "This gift is too small for a bank payment. Choose a wallet instead.",
+  too_large: "This gift is too large for one bank payment. Choose a wallet instead.",
+  busy: "This gift is already on its way. Open the link again in a minute to see where it is.",
 };
 const explain = (code: string) => ERRORS[code] ?? "Something went wrong on our side. Your gift is safe and still waiting for you. Try again in a minute.";
 
@@ -86,6 +98,10 @@ function rateOf(r: Line, usd: number): string {
 /** What the gift is actually paid out in, for the details panel. */
 const paidAs = (r: Line) => (r.token === "XAUT0" ? "XAUt0 (Tether Gold)" : r.token);
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const naira = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "NGN", currencyDisplay: "narrowSymbol" });
+const accountOk = (a: string) => /^\d{10}$/.test(a.replace(/\s/g, ""));
+const phoneOk = (p: string) => p.replace(/[^\d]/g, "").length >= 10;
+const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
 async function post<T>(path: string, data: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
@@ -131,7 +147,12 @@ export function GiftPage() {
   }, [step]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ txs: string[]; receive: Line[] } | null>(null);
+  const [done, setDone] = useState<{ txs: string[]; receive: Line[]; payout?: Payout | null } | null>(null);
+  const [bank, setBank] = useState<BankOpts | null>(null);
+  const [bankCode, setBankCode] = useState("");
+  const [account, setAccount] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [passName, setPassName] = useState("");
   const [passLink, setPassLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -197,6 +218,24 @@ export function GiftPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, corridor, crypto, id, proof, view?.status]);
 
+  // Naira can go straight to a bank account once bank payouts are on.
+  const wantsBank = (kind === "currency" && corridor === "cNGN" && view?.status === "waiting") || view?.payout?.stage === "refunded";
+  useEffect(() => {
+    if (!wantsBank || !proof) return;
+    let live = true;
+    const get = () => post<BankOpts>(`/api/claim/${id}/bank`, { proof }).then((b) => live && setBank(b)).catch(() => live && setBank({ enabled: false }));
+    get();
+    const t = setInterval(get, 25_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [wantsBank, id, proof]);
+  const toBank = wantsBank && bank?.enabled && bank.ok ? bank : null;
+  const bankReady = Boolean(toBank && bankCode && accountOk(account) && (!toBank.needsPhone || phoneOk(phone)) && (!toBank.needsEmail || emailOk(email)));
+  const bankName = toBank?.banks.find((b) => b.value === bankCode)?.label ?? "";
+  const details4 = () => ({ bankCode, account: account.replace(/\s/g, ""), phone: phone || undefined, email: email.trim() || undefined });
+
   // Preview only: jump straight to a step or a choice once the gift has opened.
   const jumped = useRef(false);
   useEffect(() => {
@@ -210,6 +249,9 @@ export function GiftPage() {
       else if (at === "received") { pick({ kind: "gold" }); setDone({ txs: ["0x" + "ab".repeat(32)], receive: [{ token: "XAUT0", units: "5400", decimals: 6 }] }); }
       else if (at === "passlink") { pick({ kind: "pass" }); setStep("details"); setPassLink(location.href); }
       else if (["returned", "passed", "sending"].includes(at)) setView({ ...view, status: at === "sending" ? "scheduled" : at });
+      else if (at === "bank") { pick({ kind: "currency", corridor: "cNGN" }); setStep("details"); }
+      else if (at === "bank-confirm") { pick({ kind: "currency", corridor: "cNGN" }); setBankCode("100"); setAccount("0123456789"); setPhone("08012345678"); setStep("confirm"); }
+      else if (["bank-sending", "bank-paid", "bank-problem", "bank-refunded"].includes(at)) setView({ ...view, status: "claimed", claim: { route: "bank", token: "NGN", txs: [] }, payout: { stage: at.slice(5) as Payout["stage"], bank: "Access Bank", last4: "6789", naira: 29000 } });
       else if (at === "error") setOpenError(explain("bad_signature"));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -244,6 +286,38 @@ export function GiftPage() {
     } catch (e) {
       setError(explain((e as Error).message));
       setStep("details");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function claimBank() {
+    if (!toBank || !key || !bankReady) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { giftsContract } = await fetch("/api/contract").then((r) => r.json());
+      const t = toBank.terms;
+      const sig = await signClaim(key, giftsContract, CHAIN_ID, { id: id as Hex, route: t.route, to: toBank.to, localAmount: BigInt(t.localAmount) });
+      const j = await post<{ txs: string[]; payout: Payout | null }>(`/api/claim/${id}`, { to: toBank.to, sig, choice: { route: "bank" }, terms: t, bank: details4() });
+      setDone({ txs: j.txs, receive: [], payout: j.payout ?? { stage: "sending", bank: bankName, last4: account.slice(-4), naira: toBank.naira } });
+    } catch (e) {
+      setError(explain((e as Error).message));
+      setStep("details");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryBank() {
+    if (!toBank || !proof || !bankReady) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const j = await post<{ payout: Payout | null }>(`/api/claim/${id}/bank/retry`, { proof, bank: details4() });
+      setDone({ txs: [], receive: [], payout: j.payout });
+    } catch (e) {
+      setError(explain((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -299,6 +373,51 @@ export function GiftPage() {
     </div>
   );
   const details = (rows: React.ReactNode) => <Details>{rows}</Details>;
+
+  const bankForm = (formId: string, onDone: () => void) =>
+    toBank && (
+      <form id={formId} className="ap-group" onSubmit={(e) => { e.preventDefault(); if (bankReady) onDone(); }}>
+        <SelectMenu label="Bank" value={bankCode} placeholder="Choose your bank" options={toBank.banks} onChange={setBankCode} />
+        <label className="ap-group">
+          <span className="ap-label">Account number</span>
+          <input className="ap-input is-mono" inputMode="numeric" autoComplete="off" maxLength={13} value={account} onChange={(e) => setAccount(e.target.value.replace(/[^\d\s]/g, ""))} placeholder="10 digits" aria-invalid={account.length >= 10 && !accountOk(account)} />
+        </label>
+        {toBank.needsPhone && (
+          <label className="ap-group">
+            <span className="ap-label">Phone number</span>
+            <input className="ap-input" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0801 234 5678" />
+          </label>
+        )}
+        {toBank.needsEmail && (
+          <label className="ap-group">
+            <span className="ap-label">Email, for your receipt</span>
+            <input className="ap-input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+        )}
+      </form>
+    );
+
+  const payout = done?.payout ?? (view.claim?.route === "bank" ? view.payout : null);
+  if (payout && !(payout.stage === "refunded" && !done)) {
+    const sum = payout.naira ? naira(payout.naira) : "Your money";
+    const where = `${payout.bank ?? "your bank"} account ending ${payout.last4}`;
+    if (payout.stage === "paid") return state("ok", "It's in your bank", `${sum} from ${view.from} was paid into your ${where}.`, "bank-paid", amount);
+    if (payout.stage === "problem") return state("wait", "Your bank payment is held up", `It hasn't reached your ${where} yet. The money is safe, and we're sorting it out. Open this link again later to check.`, "bank-problem", amount);
+    return state("ok", "On its way to your bank", `${sum} from ${view.from} is on its way to your ${where}.`, "bank-sending", amount);
+  }
+  if (payout?.stage === "refunded")
+    return shell(
+      <>
+        {toBank ? bankForm("bank-retry", retryBank) : <Loading show label="Getting the bank list" />}
+        {error && <p className="ap-error" role="alert">{error}</p>}
+      </>,
+      {
+        gift: "none",
+        at: "bank-retry",
+        hero: <HeroHead eyebrow={`$${amount} from ${view.from}`} title="Your bank sent it back" sub={`The payment to your ${payout.bank ?? "bank"} account ending ${payout.last4} didn't go through. Check your details and send it again.`} headingRef={heading} />,
+        actions: <HoldButton busy={busy} busyLabel="Sending to your bank" disabled={!bankReady} onConfirm={retryBank}>Hold to send it again</HoldButton>,
+      },
+    );
 
   if (done || view.status === "claimed") {
     const txs = done?.txs ?? view.claim?.txs ?? [];
@@ -379,6 +498,20 @@ export function GiftPage() {
       },
     );
 
+  if (step === "confirm" && toBank && bankReady)
+    return shell(
+      <>
+        <ul className="ap-rows">
+          <li className="ap-row"><span className="ap-row-t">You&apos;ll receive</span><span className="ap-row-v"><strong>{naira(toBank.naira)}</strong></span></li>
+          <li className="ap-row"><span className="ap-row-t">Bank</span><span className="ap-row-v">{bankName}</span></li>
+          <li className="ap-row"><span className="ap-row-t">Account number</span><span className="ap-row-v"><code>{account.replace(/\s/g, "")}</code></span></li>
+        </ul>
+        {error && <p className="ap-error" role="alert">{error}</p>}
+        {details(<p>Minnly sends the gift as USDT on the Celo network to Fonbnk, our payment partner, which pays the naira into your account. Fees are already taken off the amount above.</p>)}
+      </>,
+      { gift: "none", at: "confirm", hero: title("Check your account", "Make sure the account number is right. Once sent, it can't be undone."), nav: nav("details"), actions: <HoldButton busy={busy} busyLabel="Sending to your bank" onConfirm={claimBank}>Hold to send it</HoldButton> },
+    );
+
   if (step === "confirm" && quote && isAddress(to))
     return shell(
       <>
@@ -396,7 +529,14 @@ export function GiftPage() {
   const usd = Number(view.amountUnits) / 1e6;
   const place: Place =
     kind === "currency" ? PLACES[here] : kind === "gold" ? { src: "/marks/gold.webp", label: "Gold", mark: true } : kind === "crypto" ? { src: `/marks/${crypto.toLowerCase()}.svg`, label: crypto, mark: true } : { src: "/places/us.webp", label: "New York" };
-  const quoteRows: QuoteRow[] = quote
+  const quoteRows: QuoteRow[] = toBank
+    ? [
+        { label: "You get", value: naira(toBank.naira), strong: true },
+        { label: "Rate", value: toBank.rate ? `${money(toBank.rate, "NGN", 2)} per $1` : "", wide: true },
+        { label: "Price", value: "Live" },
+        { label: "Arrives", value: "By transfer" },
+      ]
+    : quote
     ? [
         { label: "You get", value: receiving ?? "", strong: true },
         { label: "Rate", value: rateOf(quote.receive[0], usd), wide: true },
@@ -412,12 +552,12 @@ export function GiftPage() {
 
       <QuoteCard
         place={place}
-        loading={!quote && !error}
+        loading={toBank ? false : !quote && !error}
         rows={quoteRows}
-        note={quote?.note === "no_depth" && corridor ? `There isn't enough ${CORRIDORS[corridor].name} on offer right now, so this arrives in dollars.` : quote && quote.receive.length > 1 ? "Only part of it can be changed right now. The rest arrives in dollars." : null}
+        note={wantsBank && bank?.enabled && !bank.ok ? (bank.reason === "too_large" ? "This gift is too large for one bank payment, so it goes to a wallet." : "This gift is too small for a bank payment, so it goes to a wallet.") : toBank ? null : quote?.note === "no_depth" && corridor ? `There isn't enough ${CORRIDORS[corridor].name} on offer right now, so this arrives in dollars.` : quote && quote.receive.length > 1 ? "Only part of it can be changed right now. The rest arrives in dollars." : null}
       />
 
-      <form id="to" className="ap-group" onSubmit={(e) => { e.preventDefault(); if (quote && isAddress(to)) setStep("confirm"); }}>
+      {toBank ? bankForm("to", () => setStep("confirm")) : <form id="to" className="ap-group" onSubmit={(e) => { e.preventDefault(); if (quote && isAddress(to)) setStep("confirm"); }}>
         <label className="ap-group">
           <span className="ap-label">{minipay ? "Your MiniPay wallet" : "Your wallet address"}</span>
           <input
@@ -436,9 +576,9 @@ export function GiftPage() {
         <p id="to-help" className={`ap-hint is-two${addressError ? " is-bad" : ""}`}>
           {addressError ?? (asCrypto ? `Sending to an exchange? Check it accepts ${crypto} on the Celo network, or the tokens can be lost.` : "MiniPay and Valora wallets both work.")}
         </p>
-      </form>
+      </form>}
       {error && <p className="ap-error" role="alert">{error}</p>}
-      {!asCrypto && details(<p>Minnly pays out on the Celo network, so any Celo wallet can receive it.{quote ? <> This one arrives as {quote.receive.map(paidAs).join(" and ")}.</> : null}</p>)}
+      {!asCrypto && !toBank && details(<p>Minnly pays out on the Celo network, so any Celo wallet can receive it.{quote ? <> This one arrives as {quote.receive.map(paidAs).join(" and ")}.</> : null}</p>)}
     </>,
     {
       gift: "none",
@@ -447,8 +587,8 @@ export function GiftPage() {
       nav: nav("choose"),
       actions: (
         <>
-          <PillButton type="submit" form="to" disabled={!quote || !isAddress(to)}>Continue</PillButton>
-          {!minipay && hasWallet && <PillButton chip={false} className="pill-soft" onClick={useWallet}>Use my wallet</PillButton>}
+          <PillButton type="submit" form="to" disabled={toBank ? !bankReady : !quote || !isAddress(to)}>Continue</PillButton>
+          {!toBank && !minipay && hasWallet && <PillButton chip={false} className="pill-soft" onClick={useWallet}>Use my wallet</PillButton>}
         </>
       ),
     },

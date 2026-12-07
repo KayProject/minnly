@@ -88,14 +88,21 @@ const never = () => () => {};
 export function useToast() {
   const client = useSyncExternalStore(never, () => true, () => false);
   const [text, setText] = useState<{ t: string; tone: Tone; n: number } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!text) return;
+    // A manual popover joins the top layer, so the toast shows above an open sheet or dialog.
+    const w = wrap.current;
+    if (w?.showPopover) {
+      if (w.matches(":popover-open")) w.hidePopover();
+      w.showPopover();
+    }
     const id = setTimeout(() => setText(null), 2600);
     return () => clearTimeout(id);
   }, [text]);
   const show = (t: string, tone: Tone = "ok") => setText({ t, tone, n: Date.now() });
   const node = !client ? null : createPortal(
-    <div className="ap-toast-wrap" role="status" aria-live="polite">
+    <div ref={wrap} popover="manual" className="ap-toast-wrap" role="status" aria-live="polite">
       {text && <div className="ap-toast" key={text.n}><ToneBadge tone={text.tone} size="sm" />{text.t}</div>}
     </div>,
     document.body,

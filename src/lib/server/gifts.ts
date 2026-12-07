@@ -12,6 +12,7 @@ import { giftLink, newClaimKey } from "../gifts/claimKey";
 import { HttpError } from "./auth";
 import { open, seal } from "./secret";
 import { deliverGift } from "./deliver";
+import { notifyGift } from "./push";
 
 /** Sends the link by email and WhatsApp; true if the email went. A failed send never fails the gift. */
 const emailed = async (giftId: string) => (await deliverGift(giftId)).email === "sent";
@@ -29,8 +30,10 @@ onBuyCall(async (c) => {
   await db()`insert into buy_calls (service, purpose, paid, fallback, error) values (${c.service}, ${c.purpose}, ${c.paid}, ${c.fallback}, ${c.error ?? null})`;
 });
 
+/** Records what happened to a gift, and tells its giver when it matters to them. */
 export async function event(giftId: string | null, kind: string, detail: object = {}) {
   await db()`insert into events (gift_id, kind, detail) values (${giftId}, ${kind}, ${db().json(detail as never)})`;
+  if (giftId) await notifyGift(giftId, kind, detail as Record<string, unknown>);
 }
 
 /**

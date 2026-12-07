@@ -1,6 +1,8 @@
 "use client";
+import { MINIPAY_SUB, MiniPayActions, useInMiniPay } from "@/ui/app/MiniPayHandoff";
 /* eslint-disable @next/next/no-img-element -- small local marks and gift art at fixed sizes */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { turnOnPush } from "@/lib/pushClient";
 import { useRouter } from "next/navigation";
 import { erc20Abi, formatUnits, type Address, type Hex } from "viem";
 import { PillButton } from "@/ui/kit/PillButton";
@@ -76,6 +78,7 @@ function explain(e: unknown) {
 
 
 export function StartFlow() {
+  const inMiniPay = useInMiniPay();
   const router = useRouter();
   const [ready, setReady] = useState<boolean | null>(null);
   const [step, setStep] = useState<Step>("tour");
@@ -204,11 +207,11 @@ export function StartFlow() {
     }
   }
 
-  /** Asks the browser for permission; either answer moves on. */
+  /** Asks the browser for permission and subscribes it; either answer moves on. */
   async function notify() {
     setBusy("notify");
     try {
-      if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+      await turnOnPush();
     } catch {}
     setBusy(null);
     setStep("done");
@@ -235,6 +238,8 @@ export function StartFlow() {
         <PillButton disabled={ready === null && last} onClick={() => (last ? go("passkey") : setCard(card + 1))}>{last ? "Start my budget" : "Next"}</PillButton>
         <PillButton chip={false} className="pill-soft" onClick={() => go("passkey")}>{last ? "Back to the start" : "Skip"}</PillButton>
       </>
+    ) : step === "passkey" && inMiniPay ? (
+      <MiniPayActions path="/start" />
     ) : step === "passkey" ? (
       <>
         {known ? (
@@ -270,7 +275,7 @@ export function StartFlow() {
     : undefined;
   const n = STEP_NO[step];
   const nav = n ? <StepNav label="Setup" n={n} total={5} disabled={busy !== null} onBack={back} /> : undefined;
-  const [title, sub] = step === "tour" ? [TOUR[card].title, TOUR[card].sub] : head(step, usd(feeUnits), usd(1_000_000n + feeUnits), known);
+  const [title, sub] = step === "tour" ? [TOUR[card].title, TOUR[card].sub] : step === "passkey" && inMiniPay ? ["Open Minnly in Chrome", MINIPAY_SUB] : head(step, usd(feeUnits), usd(1_000_000n + feeUnits), known);
 
   if (step === "fund" && adding && wallet) {
     const short = Math.max(0, need - (dollars ?? 0));

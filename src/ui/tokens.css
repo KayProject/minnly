@@ -40,6 +40,8 @@
   --target: 44px;
   --r-control: 9999px;    /* inputs, choices, buttons: pills */
   --r-field: 16px;        /* multi-line fields and code blocks */
+  --modal-w: 380px;       /* every centred modal: one fixed size, not shrink-to-fit */
+  --modal-h: 520px;
   --r-card: 28px;         /* the product card and dialogs */
 
   --layer-nav: 10;

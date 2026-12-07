@@ -46,3 +46,49 @@ describe("WhatsApp sending", () => {
     await expect(sendWhatsApp({ token: "t", phoneNumberId: "1", template: "x", language: "en" }, "2348012345678", [], doFetch)).rejects.toThrow("whatsapp_400_131031");
   });
 });
+
+describe("WhatsApp opt-out", async () => {
+  const { createHmac } = await import("node:crypto");
+  const { optChanges, signatureValid, tokenMatches, waStopKey, webhookConfig } = await import("@/lib/server/whatsapp");
+  const msg = (from: string, body: string, type = "text") => ({
+    entry: [{ changes: [{ value: { messages: [type === "text" ? { from, type, text: { body } } : { from, type, button: { text: body } }] } }] }],
+  });
+
+  it("reads STOP and START replies and ignores everything else", () => {
+    expect(optChanges(msg("2348012345678", " Stop. "))).toEqual([{ from: "2348012345678", action: "stop" }]);
+    expect(optChanges(msg("2348012345678", "UNSUBSCRIBE"))).toEqual([{ from: "2348012345678", action: "stop" }]);
+    expect(optChanges(msg("2348012345678", "Stop", "button"))).toEqual([{ from: "2348012345678", action: "stop" }]);
+    expect(optChanges(msg("2348012345678", "start"))).toEqual([{ from: "2348012345678", action: "start" }]);
+    expect(optChanges(msg("2348012345678", "please don't stop the gifts"))).toEqual([]);
+    expect(optChanges(msg("not-a-number", "stop"))).toEqual([]);
+    expect(optChanges({ entry: [{ changes: [{ value: { statuses: [{ status: "read" }] } }] }] })).toEqual([]);
+    expect(optChanges(null)).toEqual([]);
+  });
+
+  it("accepts only Meta's signature over the exact body", () => {
+    const raw = JSON.stringify(msg("2348012345678", "stop"));
+    const sig = "sha256=" + createHmac("sha256", "app-secret").update(raw).digest("hex");
+    expect(signatureValid(raw, sig, "app-secret")).toBe(true);
+    expect(signatureValid(raw + " ", sig, "app-secret")).toBe(false);
+    expect(signatureValid(raw, sig, "other-secret")).toBe(false);
+    expect(signatureValid(raw, null, "app-secret")).toBe(false);
+    expect(signatureValid(raw, "sha256=zz", "app-secret")).toBe(false);
+  });
+
+  it("checks the handshake token and stays off without both settings", () => {
+    expect(tokenMatches("verify-me", "verify-me")).toBe(true);
+    expect(tokenMatches("verify-m", "verify-me")).toBe(false);
+    expect(tokenMatches(null, "verify-me")).toBe(false);
+    expect(webhookConfig({ WHATSAPP_APP_SECRET: "s" })).toBeNull();
+    expect(webhookConfig({ WHATSAPP_APP_SECRET: "s", WHATSAPP_VERIFY_TOKEN: "v" })).toEqual({ appSecret: "s", verifyToken: "v" });
+  });
+
+  it("keys stops by number without storing it", () => {
+    const env = { GIFT_SECRET_KEY: "ab".repeat(32) };
+    const k = waStopKey("2348012345678", env);
+    expect(k).toMatch(/^[0-9a-f]{64}$/);
+    expect(k).not.toContain("2348012345678");
+    expect(waStopKey("2348012345678", env)).toBe(k);
+    expect(waStopKey("2348012345679", env)).not.toBe(k);
+  });
+});

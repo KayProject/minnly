@@ -30,6 +30,7 @@
 .hm-face small { font-size: var(--t-foot2); font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-ini { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-family: var(--font-display); font-weight: 800; font-size: var(--t-cap1); background: var(--wash); color: var(--ink); }
 .hm-ini.is-add { background: var(--night); color: var(--white); }
+.hm-ini.is-pic { padding: 4px; object-fit: contain; }
 .hm-ini.is-add svg { width: 16px; height: 16px; }
 
 .hm-wk { display: grid; align-content: space-between; gap: var(--s3); padding: var(--s4); border-radius: 20px; background: var(--white); }
@@ -46,10 +47,14 @@
 .hm-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .hm-card { display: grid; gap: var(--s3); padding: var(--s3); border-radius: 20px; background: var(--white); }
 .hm-card-row { display: flex; align-items: center; gap: var(--s3); }
+.hm-card-open { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hm-card-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: var(--s3); }
 .hm-card-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .hm-card-t strong { font-size: var(--t-cap1); font-weight: 600; }
 .hm-card-t .ap-row-s { margin: 0; }
 .hm-card-v { flex: none; font-family: var(--font-display); font-weight: 800; font-size: var(--t-title3); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hm-card-note { margin: 0; font-size: var(--t-foot); line-height: 1.4; color: var(--ink-2); }
+.hm-card-note.is-bad { color: var(--red); }
 .hm-card-act { display: grid; grid-template-columns: 1fr; }
 .hm-card-act button { min-height: var(--target); border: 0; border-radius: var(--r-control); background: var(--wash); color: var(--ink); font: inherit; font-size: var(--t-foot); font-weight: 600; cursor: pointer; transition: background-color var(--motion-base) ease; }
 .hm-card-act button:hover { background: var(--line); }
@@ -80,3 +85,9 @@
 .ap-sheet .hm-card { background: var(--wash); }
 .ap-sheet .hm-card .hm-ini { background: var(--white); }
 
+
+/* Editing a person in the people sheet. */
+.hm-edit { display: block; }
+.hm-edit-f { display: grid; gap: var(--s3); padding: var(--s3) 0; }
+.hm-edit-b { display: flex; justify-content: flex-end; gap: var(--s2); }
+.hm-edit-b .ap-mini.is-main { border-color: var(--night); background: var(--night); color: var(--white); }

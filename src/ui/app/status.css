@@ -34,14 +34,16 @@
 @keyframes rs-pop { from { opacity: 0; transform: scale(0.4); } }
 
 /* Alert: centred card, badge on top. */
-.ap-alert { width: min(360px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: var(--r-card); background: var(--paper); color: var(--ink); font-family: var(--font-ui); box-shadow: 0 32px 64px -24px rgb(0 0 0 / 0.5); }
+.ap-alert { width: min(var(--modal-w), calc(100vw - 2 * var(--s4))); height: min(var(--modal-h), calc(100dvh - 2 * var(--s4))); overflow-y: auto; padding: 0; border: 0; border-radius: var(--r-card); background: var(--paper); color: var(--ink); font-family: var(--font-ui); box-shadow: 0 32px 64px -24px rgb(0 0 0 / 0.5); }
 .ap-alert::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .ap-alert[open] { animation: al-in var(--motion-slow) var(--ease); }
-.ap-alert-in { display: grid; justify-items: center; gap: var(--s3); padding: var(--s6) var(--s6) var(--s4); text-align: center; }
-.ap-alert-t { margin: var(--s1) 0 0; font-family: var(--font-display); font-weight: 800; font-size: var(--t-title3); line-height: 1.2; letter-spacing: -0.01em; }
+.ap-alert-in { display: flex; flex-direction: column; align-items: center; gap: var(--s3); min-height: 100%; padding: var(--s6) var(--s6) var(--s4); text-align: center; }
+/* Content sits centred in the fixed height; the buttons stay at the foot. */
+.ap-alert-in > :first-child { margin-top: auto; }
+.ap-alert-t { margin: var(--s1) 0 0; font-family: var(--font-ui); font-weight: 600; font-size: var(--t-title3); line-height: 1.3; text-wrap: balance; }
 .ap-alert-body { display: grid; gap: var(--s2); font-size: var(--t-cap2); line-height: 1.5; color: var(--ink-2); }
 .ap-alert-body p { margin: 0; }
-.ap-alert-actions { display: grid; gap: var(--s2); width: 100%; margin-top: var(--s3); }
+.ap-alert-actions { display: grid; gap: var(--s2); width: 100%; margin-top: auto; padding-top: var(--s3); }
 .ap-alert .pill { width: 100%; height: 52px; justify-content: center; font-size: var(--t-body); padding: 4px 56px; }
 .ap-alert .pill-chip { width: 40px; height: 40px; }
 .ap-alert .pill.pill-soft { background: var(--wash); color: var(--ink); box-shadow: none; }
@@ -49,7 +51,7 @@
 @keyframes al-in { from { opacity: 0; transform: scale(0.94); } }
 
 /* Toast. */
-.ap-toast-wrap { position: fixed; top: max(var(--s4), env(safe-area-inset-top)); left: 0; right: 0; z-index: 70; display: grid; justify-items: center; pointer-events: none; }
+.ap-toast-wrap { position: fixed; inset: max(var(--s4), env(safe-area-inset-top)) 0 auto; z-index: 70; display: grid; justify-items: center; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; pointer-events: none; }
 .ap-toast { display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4) 0 var(--s2); border-radius: var(--r-control); background: var(--night); color: var(--on-dark); font-family: var(--font-ui); font-size: var(--t-cap2); font-weight: 500; box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.5); animation: tt-in 2600ms var(--ease) both; }
 @keyframes tt-in { 0% { opacity: 0; transform: translateY(-16px); } 10%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
 

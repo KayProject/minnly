@@ -10,14 +10,14 @@ const DEMO_LINK = "/g/0x" + "aa".repeat(32) + "#59c6995e998f97a5a0044966f0945389
 const day = 864e5;
 const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-type Gift = { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: null; route: string | null; token: string | null };
+type Gift = { id: string; person: string; amount_units: string; message: string | null; status: string; due_at: string; failure: null; route: string | null; token: string | null; delivery?: Record<string, string>; created_at?: string; times?: Record<string, string> };
 const state = {
   people: [{ id: "p1", name: "Tolu", from_name: "Mum" as string | null, email: "tolu@example.com" as string | null, whatsapp: "2348012345678" as string | null }, { id: "p2", name: "Chidi", from_name: "Aunty Ngozi" as string | null, email: null as string | null, whatsapp: null as string | null }, { id: "p3", name: "Ada", from_name: null as string | null, email: null as string | null, whatsapp: null as string | null }],
   occasions: [{ id: "o1", kind: "birthday", month: 3, day: 14, amount_units: "20000000", message: "Happy birthday, Tolu.", person: "Tolu" }],
   gifts: [
-    { id: "a", person: "Tolu", amount_units: "20000000", message: "Happy birthday, Tolu.", status: "waiting", due_at: iso(0), failure: null, route: null, token: null },
+    { id: "a", person: "Tolu", amount_units: "20000000", message: "Happy birthday, Tolu.", status: "waiting", due_at: iso(0), failure: null, route: null, token: null, delivery: { email: "sent", whatsapp: "sent" }, created_at: iso(-20 * day), times: { sent: iso(-2 * 3600e3), emailed: iso(-2 * 3600e3 + 9e3), whatsapped: iso(-2 * 3600e3 + 12e3) } },
     { id: "b", person: "Chidi", amount_units: "15000000", message: null, status: "scheduled", due_at: iso(3 * day), failure: null, route: null, token: null },
-    { id: "c", person: "Ada", amount_units: "10000000", message: null, status: "claimed", due_at: iso(-9 * day), failure: null, route: "gold", token: "XAUT0" },
+    { id: "c", person: "Ada", amount_units: "10000000", message: null, status: "claimed", due_at: iso(-9 * day), failure: null, route: "gold", token: "XAUT0", delivery: { email: "sent" }, created_at: iso(-30 * day), times: { sent: iso(-9 * day), emailed: iso(-9 * day + 6e3), claimed: iso(-8 * day) } },
   ] as Gift[],
   spent: 30_000_000,
   revoked: null as string | null,
@@ -70,6 +70,19 @@ async function answer(path: string, method: string, body: string | null): Promis
     state.people.push(p);
     return ok(p);
   }
+  const person = path.match(/^\/api\/people\/(.+)$/);
+  if (person && method === "PATCH") {
+    const p = state.people.find((x) => x.id === person[1]);
+    if (!p) return ok({ error: "no_person" }, 404);
+    const email = data.email ? String(data.email).trim() : null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return ok({ error: "bad_email" }, 400);
+    let wa = data.whatsapp ? String(data.whatsapp).trim().replace(/[\s().-]/g, "") : null;
+    if (wa) wa = wa.startsWith("+") ? wa.slice(1) : wa.startsWith("00") ? wa.slice(2) : /^0\d{10}$/.test(wa) ? "234" + wa.slice(1) : wa;
+    if (wa && !/^[1-9]\d{7,14}$/.test(wa)) return ok({ error: "bad_whatsapp" }, 400);
+    p.email = email;
+    p.whatsapp = wa;
+    return ok(p);
+  }
   if (path === "/api/occasions" && method === "POST") {
     const person = state.people.find((p) => p.id === data.personId)?.name ?? "";
     const d = new Date(data.date);
@@ -99,8 +112,22 @@ async function answer(path: string, method: string, body: string | null): Promis
   if (/^\/api\/gifts\/.+\/link$/.test(path)) return ok({ link: location.origin + DEMO_LINK });
   if (/^\/api\/claim\/0x[a-f0-9]+$/.test(path) && method === "POST") return await wait(1200), ok({ txs: ["0x" + "ab".repeat(32)] });
   if (/^\/api\/claim\/0x[a-f0-9]+\/pass$/.test(path)) return await wait(800), ok({ ok: true });
+  if (/^\/api\/claim\/0x[a-f0-9]+\/bank$/.test(path)) return await wait(500), ok(PREVIEW_BANK);
+  if (/^\/api\/claim\/0x[a-f0-9]+\/bank\/retry$/.test(path)) return await wait(1200), ok({ payout: { stage: "sending", bank: "Access Bank", last4: "6789", naira: 29000 } });
   return null;
 }
+
+const PREVIEW_BANK = {
+  enabled: true,
+  ok: true,
+  naira: 29000,
+  rate: 1450,
+  banks: ["Access Bank", "First Bank of Nigeria", "Guaranty Trust Bank", "Kuda Microfinance Bank", "Moniepoint Microfinance Bank", "OPay", "PalmPay", "United Bank for Africa", "Zenith Bank"].map((label, i) => ({ value: String(100 + i), label })),
+  to: "0x00000000000000000000000000000000000000a1",
+  terms: { route: 2, localAmount: "20000000" },
+  needsEmail: false,
+  needsPhone: true,
+};
 
 /** Preview sign-in lasts for the browser tab, like a session cookie, so /app stays shut until Sign in is pressed. */
 const SIGNED_IN = "minnly-preview-signed-in";

@@ -5,7 +5,8 @@ import { giftLink } from "../gifts/claimKey";
 import { giftEmail } from "../mail/giftEmail";
 import { mailConfig, sendMail, stopKey } from "./mail";
 import { open } from "./secret";
-import { giftTemplateParams, sendWhatsApp, whatsappConfig } from "./whatsapp";
+import { giftTemplateParams, sendWhatsApp, waStopKey, whatsappConfig } from "./whatsapp";
+import { notifyGift } from "./push";
 
 const origin = () => process.env.PUBLIC_ORIGIN ?? "http://localhost:3000";
 const MAX_TRIES = 5;
@@ -34,6 +35,13 @@ async function claim(giftId: string, channel: Channel): Promise<number | null> {
   return c ? Number(c.tries) : null;
 }
 
+/** Records that the person opted out of a channel, so the daily retry stops picking the gift up. */
+async function markStopped(giftId: string, channel: Channel) {
+  await db()`insert into deliveries (gift_id, channel, status, tries) values (${giftId}, ${channel}, 'stopped', 0)
+    on conflict (gift_id, channel) do update set status = 'stopped', updated_at = now() where deliveries.status <> 'sent'`;
+  return "stopped";
+}
+
 async function settle(giftId: string, channel: Channel, send: () => Promise<string>): Promise<string> {
   try {
     const id = await send();
@@ -42,7 +50,8 @@ async function settle(giftId: string, channel: Channel, send: () => Promise<stri
     return "sent";
   } catch (e) {
     const error = String((e as Error).message ?? e).slice(0, 120);
-    await db()`update deliveries set status = 'failed', error = ${error}, updated_at = now() where gift_id = ${giftId} and channel = ${channel}`;
+    const [d] = await db()`update deliveries set status = 'failed', error = ${error}, updated_at = now() where gift_id = ${giftId} and channel = ${channel} returning tries`;
+    if (d && Number(d.tries) >= MAX_TRIES) await notifyGift(giftId, "delivery_failed", { channel });
     return "failed";
   }
 }
@@ -57,7 +66,7 @@ export async function emailGift(giftId: string, doFetch: typeof fetch = fetch): 
   if (!g?.email) return "no_email";
   const key = stopKey(g.email);
   const [stopped] = await db()`select 1 from mail_stops where stop_key = ${key}`;
-  if (stopped) return "stopped";
+  if (stopped) return markStopped(giftId, "email");
   const tries = await claim(giftId, "email");
   if (!tries) return "already";
   const stopUrl = `${origin()}/stop?k=${key}`;
@@ -73,6 +82,8 @@ export async function whatsappGift(giftId: string, doFetch: typeof fetch = fetch
   if (!config) return "whatsapp_off";
   const g = await waitingGift(giftId);
   if (!g?.whatsapp) return "no_whatsapp";
+  const [stopped] = await db()`select 1 from wa_stops where stop_key = ${waStopKey(g.whatsapp)}`;
+  if (stopped) return markStopped(giftId, "whatsapp");
   if (!(await claim(giftId, "whatsapp"))) return "already";
   const params = giftTemplateParams({ name: g.name, from: g.from_name ?? "Someone", link: giftLink(origin(), g.chain_id, open(g.secret_enc) as Hex), days: daysLeft(g.expires_at) });
   return settle(giftId, "whatsapp", () => sendWhatsApp(config, g.whatsapp, params, doFetch));

@@ -5,6 +5,12 @@ import { db } from "../db/client";
 import { HttpError } from "./auth";
 
 /** The caller's IP as the platform reports it, hashed so raw addresses are never stored. */
+/** The visitor's IP, for providers that require it on an order. */
+export async function clientIp() {
+  const h = await headers();
+  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "127.0.0.1";
+}
+
 export async function caller() {
   const h = await headers();
   const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";

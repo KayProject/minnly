@@ -143,6 +143,8 @@ alter table gifts add column if not exists from_name text check (char_length(fro
 alter table givers alter column display_name set default '';
 alter table givers drop column if exists passkey_id;
 alter table givers drop column if exists age_ok;
+-- Monday of the last week a summary notification went out, so a cron rerun never sends it twice.
+alter table givers add column if not exists summary_week date;
 
 -- One-time sign-in challenges; deleted when answered.
 create table if not exists signin_challenges (
@@ -171,7 +173,7 @@ alter table people add column if not exists email text check (char_length(email)
 create table if not exists deliveries (
   gift_id uuid not null references gifts(id),
   channel text not null check (channel in ('email','whatsapp')),
-  status text not null check (status in ('sending','sent','failed')),
+  status text not null check (status in ('sending','sent','failed','stopped')),
   tries int not null default 1,
   provider_id text,
   error text,
@@ -190,3 +192,49 @@ create table if not exists mail_stops (
   stop_key text primary key,
   created_at timestamptz not null default now()
 );
+
+-- 'stopped' marks a channel the person opted out of, so the daily retry passes it by.
+alter table deliveries drop constraint if exists deliveries_status_check;
+alter table deliveries add constraint deliveries_status_check check (status in ('sending','sent','failed','stopped'));
+
+-- WhatsApp numbers that replied STOP, as HMACs of the number. START removes the row.
+create table if not exists wa_stops (
+  stop_key text primary key,
+  created_at timestamptz not null default now()
+);
+
+-- Browsers a giver turned notifications on in. Removed when the push service says the endpoint is gone.
+create table if not exists push_subs (
+  endpoint text primary key check (char_length(endpoint) <= 1000),
+  giver_id uuid not null references givers(id),
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_giver on push_subs (giver_id);
+
+-- Naira paid into a Nigerian bank account through Fonbnk. The whole gift goes to the agent wallet,
+-- which pays the order's deposit address, so a refund comes back to the agent and can be paid again.
+alter table claims drop constraint if exists claims_route_check;
+alter table claims add constraint claims_route_check check (route in ('currency','gold','dollars','crypto','pass','bank'));
+create table if not exists payouts (
+  gift_id uuid primary key references gifts(id),
+  provider text not null default 'fonbnk',
+  order_id text unique,
+  attempt int not null default 1,
+  status text not null default 'ordering'
+    check (status in ('ordering','held','sending','paid','refunded','problem')),
+  provider_status text,
+  bank_code text not null,
+  bank_name text,
+  account_last4 text not null,
+  details_enc bytea,              -- account number, phone and email, encrypted; deleted once paid
+  usdt_units bigint not null,
+  naira numeric,
+  deposit_address text,
+  deposit_tx text,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists payouts_status on payouts (status, updated_at);

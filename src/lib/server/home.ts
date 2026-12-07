@@ -18,7 +18,11 @@ export async function home(giverId: string) {
     from occasions o join people p on p.id = o.person_id where o.giver_id = ${giverId} and o.active order by o.month, o.day`;
   const gifts = await sql`
     select g.id, p.name as person, g.amount_units::text, g.message, g.status, g.due_at, g.expires_at, g.create_tx, g.failure,
-           c.route, c.token
+           c.route, c.token, g.created_at,
+           (select json_object_agg(d.channel, d.status) from deliveries d where d.gift_id = g.id) as delivery,
+           (select json_object_agg(e.kind, e.at) from (
+              select kind, max(created_at) as at from events
+              where gift_id = g.id and kind in ('sent','emailed','whatsapped','claimed','passed','returned','failed') group by kind) e) as times
     from gifts g join people p on p.id = g.person_id left join claims c on c.gift_id = g.id
     where g.giver_id = ${giverId} order by g.due_at desc limit 50`;
   const [week] = await sql`
