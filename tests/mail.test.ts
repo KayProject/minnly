@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { giftEmail, readEmail, oneLine } = await import("@/lib/mail/giftEmail");
-const { mailConfig, sendMail, stopKey, isStopKey } = await import("@/lib/server/mail");
+const { mailConfig, sendMail, stopKey, isStopKey, fromHeader } = await import("@/lib/server/mail");
 
 const base = { name: "Tolu", from: "Mum", message: "Happy birthday", link: "https://minnly.namite.xyz/g/0xabc#def", days: 59.6, stopUrl: "https://minnly.namite.xyz/stop?k=1", postal: "Namite Studio, Akure" };
 
 describe("gift email", () => {
   it("carries the link, the message, the opt-out link and the postal address in both parts", () => {
     const m = giftEmail(base);
-    expect(m.subject).toBe("Mum sent you a gift");
+    expect(m.subject).toBe("Mum sent you something");
     for (const part of [m.text, m.html]) {
       expect(part).toContain(base.link);
       expect(part).toContain("Happy birthday");
@@ -32,7 +32,7 @@ describe("gift email", () => {
   });
 
   it("leaves the quote out when there is no message", () => {
-    expect(giftEmail({ ...base, message: null }).html).not.toContain("<blockquote");
+    expect(giftEmail({ ...base, message: null }).html).not.toContain("&ldquo;");
   });
 });
 
@@ -72,16 +72,22 @@ describe("mail settings", () => {
 
 describe("sending", () => {
   const config = { apiKey: "re_x", from: "Minnly <gifts@minnly.namite.xyz>", postal: "Akure" };
-  const mail = { to: "a@b.com", subject: "Mum sent you a gift", html: "<p>x</p>", text: "x", oneClickUrl: "https://m/api/mail/stop?k=1", idempotencyKey: "gift-1-1" };
+  const mail = { to: "a@b.com", subject: "Mum sent you something", html: "<p>x</p>", text: "x", senderName: "Mum", idempotencyKey: "gift-1-1" };
 
-  it("sends one-click unsubscribe headers and an idempotency key", async () => {
+  it("sends as the giver via Minnly, with no bulk-mail headers, and an idempotency key", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ id: "em_1" }), { status: 200 }));
     expect(await sendMail(config, mail, f as unknown as typeof fetch)).toBe("em_1");
     const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     const body = JSON.parse(String(init.body));
-    expect(body.headers["List-Unsubscribe"]).toBe("<https://m/api/mail/stop?k=1>");
-    expect(body.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(body.from).toBe('"Mum via Minnly" <gifts@minnly.namite.xyz>');
+    expect(body.headers).toBeUndefined();
     expect((init.headers as Record<string, string>)["idempotency-key"]).toBe("gift-1-1");
+  });
+
+  it("keeps the giver's name from breaking the From header", () => {
+    expect(fromHeader("Minnly <g@x.y>", 'Mum" <evil@z.w>\r\nBcc: a@b')).toBe('"Mum evilz.w Bcc ab via Minnly" <g@x.y>');
+    expect(fromHeader("Minnly <g@x.y>", "  ")).toBe("Minnly <g@x.y>");
+    expect(fromHeader("Minnly <g@x.y>")).toBe("Minnly <g@x.y>");
   });
 
   it("throws when Resend refuses", async () => {

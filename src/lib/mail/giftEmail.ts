@@ -18,35 +18,35 @@ export function giftEmail(p: GiftEmailInput) {
   const from = oneLine(p.from, 40);
   const name = oneLine(p.name, 60);
   const days = Math.max(1, Math.floor(p.days));
-  const subject = `${from} sent you a gift`;
+  const subject = `${from} sent you something`;
   const lines = {
     hi: `Hi ${name},`,
-    sent: `${from} sent you a gift with Minnly.`,
-    choose: "Open it to choose what it becomes: money in your own currency, gold, dollars or crypto. You can also pass it on to someone else.",
-    keep: `The link is for you alone, so don't forward it. If it isn't opened within ${days} days, the gift goes back to ${from}.`,
-    why: `You got this email because ${from} sent you a gift on Minnly.`,
-    stop: "Stop emails from Minnly",
+    sent: `${from} sent you a gift through Minnly.`,
+    choose: "When you open it, you choose what it becomes, or pass it on to someone else.",
+    open: "Open your gift",
+    keep: `This link is only for you, so please don't forward it. If it isn't opened within ${days} days, the gift goes back to ${from}.`,
+    why: `Minnly sent this for ${from}.`,
+    stop: "Stop these emails",
   };
   const quote = p.message?.trim() ? p.message.trim().slice(0, 280) : null;
 
   const text = [
     lines.hi, "", lines.sent, ...(quote ? ["", `"${quote}"`, `- ${from}`] : []), "", lines.choose, "",
-    `Open your gift: ${p.link}`, "", lines.keep, "", "--", lines.why, `${lines.stop}: ${p.stopUrl}`, p.postal,
+    `${lines.open}: ${p.link}`, "", lines.keep, "", `${lines.why} ${lines.stop}: ${p.stopUrl}`, p.postal,
   ].join("\n");
 
+  const para = "margin:0 0 16px";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:#121212;font-family:Poppins,Helvetica,Arial,sans-serif;color:#121212">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#121212"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fbfaf9;border-radius:16px"><tr><td style="padding:32px 24px;font-size:16px;line-height:24px">
-<p style="margin:0 0 16px">${esc(lines.hi)}</p>
-<p style="margin:0 0 16px">${esc(lines.sent)}</p>
-${quote ? `<blockquote style="margin:0 0 16px;padding:12px 16px;border-left:4px solid #dd0426;background:#f1f0ee;border-radius:8px"><p style="margin:0">${esc(quote)}</p><p style="margin:8px 0 0;color:#6b6967">${esc(from)}</p></blockquote>` : ""}
-<p style="margin:0 0 24px">${esc(lines.choose)}</p>
-<p style="margin:0 0 24px"><a href="${esc(p.link)}" style="display:inline-block;padding:12px 24px;background:#dd0426;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:600">Open your gift</a></p>
-<p style="margin:0;color:#6b6967;font-size:14px;line-height:20px">${esc(lines.keep)}</p>
-</td></tr></table>
-<p style="max-width:480px;margin:16px auto 0;color:#b5b3b0;font-size:12px;line-height:16px">${esc(lines.why)} <a href="${esc(p.stopUrl)}" style="color:#f1f1f1">${esc(lines.stop)}</a>.<br>${esc(p.postal)}</p>
-</td></tr></table></body></html>`;
+<body style="margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#222222">
+<div style="max-width:560px">
+<p style="${para}">${esc(lines.hi)}</p>
+<p style="${para}">${esc(lines.sent)}</p>
+${quote ? `<p style="${para}">&ldquo;${esc(quote)}&rdquo;<br>&ndash; ${esc(from)}</p>` : ""}
+<p style="${para}">${esc(lines.choose)}</p>
+<p style="${para}"><a href="${esc(p.link)}" style="color:#1a56c4">${esc(lines.open)}</a></p>
+<p style="${para}">${esc(lines.keep)}</p>
+<p style="margin:24px 0 0;color:#777777;font-size:12px;line-height:16px">${esc(lines.why)} <a href="${esc(p.stopUrl)}" style="color:#777777">${esc(lines.stop)}</a> &middot; ${esc(p.postal)}</p>
+</div></body></html>`;
 
   return { subject, text, html };
 }

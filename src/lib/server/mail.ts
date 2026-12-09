@@ -20,17 +20,24 @@ export function stopKey(email: string, env: Record<string, string | undefined> =
 }
 export const isStopKey = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{64}$/.test(s);
 
-/** `oneClickUrl` takes the mail app's one-click POST; the footer link opens the stop page. */
-type Mail = { to: string; subject: string; html: string; text: string; oneClickUrl: string; idempotencyKey: string };
+/** `senderName` shows as "{name} via Minnly"; without it the configured sender is used as is. */
+type Mail = { to: string; subject: string; html: string; text: string; senderName?: string; idempotencyKey: string };
 
-/** Sends one email through Resend with one-click unsubscribe headers. Returns Resend's id, or throws. */
+/** The From header: "{name} via Minnly <address>", with the name stripped of anything that could break the header. */
+export function fromHeader(configured: string, senderName?: string) {
+  const name = senderName ? oneLine(senderName, 40).replace(/["<>\\,;:@()\[\]]/g, "").trim() : "";
+  if (!name) return configured;
+  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured.trim();
+  return `"${name} via Minnly" <${address}>`;
+}
+
+/** Sends one email through Resend. A gift notice is a one-to-one message, so it carries no bulk-mail headers. Returns Resend's id, or throws. */
 export async function sendMail(config: MailConfig, m: Mail, doFetch: typeof fetch = fetch): Promise<string> {
   const res = await doFetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json", "idempotency-key": m.idempotencyKey },
     body: JSON.stringify({
-      from: config.from, to: [m.to], subject: oneLine(m.subject, 120), html: m.html, text: m.text,
-      headers: { "List-Unsubscribe": `<${m.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+      from: fromHeader(config.from, m.senderName), to: [m.to], subject: oneLine(m.subject, 120), html: m.html, text: m.text,
     }),
   });
   const body = (await res.json().catch(() => null)) as { id?: unknown; name?: unknown } | null;

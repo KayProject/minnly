@@ -72,7 +72,7 @@ export async function emailGift(giftId: string, doFetch: typeof fetch = fetch): 
   const stopUrl = `${origin()}/stop?k=${key}`;
   const mail = giftEmail({ name: g.name, from: g.from_name ?? "Someone", message: g.message, link: giftLink(origin(), g.chain_id, open(g.secret_enc) as Hex), days: daysLeft(g.expires_at), stopUrl, postal: config.postal });
   return settle(giftId, "email", () =>
-    sendMail(config, { to: g.email, ...mail, oneClickUrl: `${origin()}/api/mail/stop?k=${key}`, idempotencyKey: `gift-${giftId}-${tries}` }, doFetch),
+    sendMail(config, { to: g.email, ...mail, senderName: g.from_name ?? undefined, idempotencyKey: `gift-${giftId}-${tries}` }, doFetch),
   );
 }
 
